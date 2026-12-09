@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Login</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://unpkg.com/dexie@4.0.4/dist/dexie.min.js"></script>
+    <script src="db.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <div class="center-screen">
+        <div class="card">
+            <h2><i class="fa-solid fa-chalkboard-user"></i> Class Login</h2>
+            <p class="tagline" id="loginSchoolName"></p>
+
+            <form id="classLoginForm">
+                <select id="classSelect" required>
+                    <option value="">-- Select class --</option>
+                </select>
+                <input type="password" id="classPassword" placeholder="School-wide class password" required>
+                <button type="submit"><i class="fa-solid fa-right-to-bracket"></i> Log In</button>
+            </form>
+
+            <p class="error" id="loginError"></p>
+            <button class="secondary mt-2" onclick="window.location.href='school.html'"><i class="fa-solid fa-arrow-left"></i> Back</button>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', async () => {
+            if (!requireSchool()) return;
+            document.getElementById('loginSchoolName').textContent = getActiveSchoolName();
+
+            await window.dbReady;
+            const code = getActiveSchoolCode();
+            const classes = await db.classes.where('schoolCode').equals(code).toArray();
+            const sel = document.getElementById('classSelect');
+
+            if (classes.length === 0) {
+                sel.innerHTML = '<option value="">No classes yet — ask admin to create one</option>';
+                return;
+            }
+            sel.innerHTML = '<option value="">-- Select class --</option>' +
+                classes.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+        });
+
+        document.getElementById('classLoginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const classId = Number(document.getElementById('classSelect').value);
+            const pw = document.getElementById('classPassword').value;
+            const err = document.getElementById('loginError');
+            err.textContent = '';
+
+            if (!classId) { err.textContent = 'Select a class.'; return; }
+
+            const school = await db.schools.get(getActiveSchoolCode());
+            if (!school.classesPassword) {
+                err.textContent = 'Admin has not set a class password yet. Please ask them.';
+                return;
+            }
+            if (school.classesPassword !== pw) {
+                err.textContent = 'Incorrect password.';
+                return;
+            }
+
+            localStorage.setItem('activeClassId', classId);
+            const cls = await db.classes.get(classId);
+            localStorage.setItem('activeClassName', cls.name);
+
+            window.location.href = 'teacher.html';
+        });
+    </script>
+</body>
+</html>

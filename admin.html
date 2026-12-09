@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://unpkg.com/dexie@4.0.4/dist/dexie.min.js"></script>
+    <script src="db.js"></script>
+    <script src="script.js" defer></script>
+    <style>
+        .class-btn { background: var(--primary); color: white; border: none; padding: 10px 18px;
+            border-radius: var(--radius-sm); cursor: pointer; margin: 0 8px 8px 0; font-weight: 600; }
+        .class-btn:hover { background: var(--primary-dark); }
+        .class-btn.active { background: var(--accent); }
+
+        .approval-card { background: #f8fafc; border: 1px solid var(--border); padding: 1.2rem;
+            border-radius: var(--radius); margin-bottom: 1rem; }
+        .approval-card h3 { margin-top: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+        .summary-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        .summary-table th, .summary-table td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; }
+        .summary-table th { background: #f8fafc; }
+
+        .settings-panel { display: none; background: white; padding: 1.6rem; border-radius: var(--radius);
+            margin-top: 1rem; border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .settings-panel.active { display: block; }
+        .settings-panel h2 { margin-top: 0; border-bottom: 2px solid var(--border); padding-bottom: 0.6rem;
+            display: flex; align-items: center; gap: 8px; color: var(--primary); }
+
+        .line { display: flex; justify-content: space-between; padding: 0.35rem 0;
+            border-bottom: 1px dashed var(--border); font-size: 0.9rem; }
+        .line.grand { font-weight: 800; border-top: 2px solid var(--primary); margin-top: 0.5rem; padding-top: 0.5rem; }
+
+        .inline-select { width: auto; padding: 6px; margin: 0; font-size: 0.82rem; display: inline-block; }
+    </style>
+</head>
+<body>
+    <!-- LOGIN -->
+    <div id="loginView" class="center-screen">
+        <div class="card">
+            <h2><i class="fa-solid fa-shield-halved"></i> Administrator Login</h2>
+            <p class="tagline" id="loginSchoolName"></p>
+
+            <form id="adminLoginForm">
+                <input type="password" id="adminPassword" placeholder="Admin Password" required>
+                <button type="submit"><i class="fa-solid fa-right-to-bracket"></i> Log In</button>
+            </form>
+            <p class="error" id="loginError"></p>
+            <button class="secondary mt-2" onclick="window.location.href='school.html'"><i class="fa-solid fa-arrow-left"></i> Back</button>
+        </div>
+    </div>
+
+    <!-- CHANGE PASSWORD -->
+    <div id="changePwView" class="center-screen" style="display:none">
+        <div class="card">
+            <h2><i class="fa-solid fa-key"></i> Change Default Password</h2>
+            <p class="tagline">For security, please choose a new admin password.</p>
+            <form id="changePwForm">
+                <input type="password" id="newPw" placeholder="New Password" required minlength="4">
+                <input type="password" id="newPwConfirm" placeholder="Confirm New Password" required minlength="4">
+                <button type="submit"><i class="fa-solid fa-floppy-disk"></i> Save New Password</button>
+            </form>
+            <p class="error" id="changePwError"></p>
+        </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboardView" style="display:none">
+        <header class="app-header">
+            <h1><i class="fa-solid fa-shield-halved"></i> Admin — <span id="dashSchoolName"></span></h1>
+            <button onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Log Out</button>
+        </header>
+
+        <main class="app-main">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
+                <button class="tab" onclick="switchTab('approvals', this)"><i class="fa-solid fa-circle-check"></i> Approvals</button>
+                <button class="tab" onclick="switchTab('summary', this)"><i class="fa-solid fa-chart-line"></i> Payment Summary</button>
+                <button class="tab" onclick="switchTab('settings', this)"><i class="fa-solid fa-gear"></i> Settings</button>
+            </div>
+
+            <!-- STUDENTS -->
+            <div id="tab-students" class="tab-content">
+                <div class="section">
+                    <h2><i class="fa-solid fa-users-rectangle"></i> Select a Class to View Students</h2>
+                    <div id="studentClassButtons"></div>
+                </div>
+
+                <div id="studentListContainer" style="display:none">
+                    <div class="section">
+                        <h2 id="studentListTitle">Students</h2>
+                        <div id="studentList"></div>
+                    </div>
+                    <div class="section" id="removedStudentsSection" style="display:none">
+                        <h2><i class="fa-solid fa-user-slash"></i> Removed Students</h2>
+                        <div id="removedStudentsList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- APPROVALS -->
+            <div id="tab-approvals" class="tab-content" style="display:none">
+                <div class="section">
+                    <h2><i class="fa-solid fa-circle-check"></i> Pending Approvals (Today)</h2>
+                    <p class="text-muted">These classes have submitted their records and are waiting for your review.</p>
+                    <div id="approvalsList"></div>
+                </div>
+            </div>
+
+            <!-- SUMMARY -->
+            <div id="tab-summary" class="tab-content" style="display:none">
+                <div class="section">
+                    <h2><i class="fa-solid fa-chart-line"></i> School-Wide Summary for Today</h2>
+                    <p class="text-muted">Totals calculated from <strong>Approved</strong> classes only.</p>
+                    <div id="summaryContent"></div>
+                </div>
+            </div>
+
+            <!-- SETTINGS -->
+            <div id="tab-settings" class="tab-content" style="display:none">
+                <div class="settings-grid">
+                    <button class="settings-btn" onclick="openSetting('classes', this)"><i class="fa-solid fa-door-open"></i> Classes</button>
+                    <button class="settings-btn" onclick="openSetting('prices', this)"><i class="fa-solid fa-tag"></i> Set Prices</button>
+                    <button class="settings-btn" onclick="openSetting('calendar', this)"><i class="fa-solid fa-calendar-days"></i> Calendar</button>
+                    <button class="settings-btn" onclick="openSetting('terms', this)"><i class="fa-solid fa-calendar-check"></i> Terms</button>
+                    <button class="settings-btn" onclick="openSetting('password', this)"><i class="fa-solid fa-key"></i> Change Password</button>
+                </div>
+
+                <!-- Classes Panel -->
+                <div id="setting-classes" class="settings-panel">
+                    <h2><i class="fa-solid fa-door-open"></i> Class Management</h2>
+                    <div class="section" style="box-shadow:none; padding:0; margin-bottom:1rem; border:none;">
+                        <h3><i class="fa-solid fa-lock"></i> School-Wide Class Password</h3>
+                        <p class="text-muted">This password is used by ALL classes to log in.</p>
+                        <div class="row">
+                            <input type="text" id="schoolClassPassword" placeholder="Set a password for all classes">
+                            <button onclick="saveSchoolClassPassword()" style="max-width:200px"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+                        </div>
+                        <p class="info" id="schoolClassPwMsg"></p>
+                    </div>
+                    <div class="section" style="box-shadow:none; padding:0; margin-bottom:1rem; border:none;">
+                        <h3><i class="fa-solid fa-plus"></i> Create a Class</h3>
+                        <div class="row">
+                            <input type="text" id="newClassName" placeholder="Class name (e.g., Class 1)">
+                            <select id="newClassLevel">
+                                <option value="">-- Select Level --</option>
+                                <option value="Pre-School">Pre-School</option>
+                                <option value="Lower Primary">Lower Primary</option>
+                                <option value="Upper Primary">Upper Primary</option>
+                                <option value="JHS">JHS</option>
+                            </select>
+                        </div>
+                        <button onclick="createClass()" style="max-width:200px"><i class="fa-solid fa-plus"></i> Create Class</button>
+                        <p class="info" id="createClassMsg"></p>
+                    </div>
+                    <div class="section" style="box-shadow:none; padding:0; border:none;">
+                        <h3><i class="fa-solid fa-list"></i> Existing Classes</h3>
+                        <div id="classesList"></div>
+                    </div>
+                </div>
+
+                <!-- Prices Panel -->
+                <div id="setting-prices" class="settings-panel">
+                    <h2><i class="fa-solid fa-tag"></i> Set Pricing Rules</h2>
+                    <p class="text-muted">Set rules for the current term. The system applies the most specific rule (Class &gt; Level &gt; School).</p>
+                    <p id="currentTermLabel" class="info"></p>
+
+                    <div class="row">
+                        <div>
+                            <label class="text-muted">Scope</label>
+                            <select id="priceScope" onchange="togglePriceScope()">
+                                <option value="school">School-Wide</option>
+                                <option value="level">Specific Level</option>
+                                <option value="class">Specific Class</option>
+                            </select>
+                        </div>
+                        <div id="priceLevelWrapper" style="display:none;">
+                            <label class="text-muted">Level</label>
+                            <select id="priceLevelTarget">
+                                <option value="Pre-School">Pre-School</option>
+                                <option value="Lower Primary">Lower Primary</option>
+                                <option value="Upper Primary">Upper Primary</option>
+                                <option value="JHS">JHS</option>
+                            </select>
+                        </div>
+                        <div id="priceClassWrapper" style="display:none;">
+                            <label class="text-muted">Class</label>
+                            <select id="priceClassTarget"></select>
+                        </div>
+                    </div>
+
+                    <div class="row mt-2">
+                        <div>
+                            <label class="text-muted">Breakfast (GHS)</label>
+                            <input type="number" id="priceBreakfast" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        <div>
+                            <label class="text-muted">Lunch (GHS)</label>
+                            <input type="number" id="priceLunch" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        <div>
+                            <label class="text-muted">Classes/Supper (GHS)</label>
+                            <input type="number" id="priceClasses" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                    </div>
+                    <button onclick="savePriceRule()" style="max-width:200px; margin-top:10px;"><i class="fa-solid fa-floppy-disk"></i> Save Price Rule</button>
+                    <p class="info" id="pricesMsg"></p>
+
+                    <h3 class="mt-2" style="font-size:1rem; border-top:1px solid var(--border); padding-top:1rem;"><i class="fa-solid fa-list"></i> Current Price Rules</h3>
+                    <div id="priceRulesList"></div>
+                </div>
+
+                <!-- Calendar Panel -->
+                <div id="setting-calendar" class="settings-panel">
+                    <h2><i class="fa-solid fa-calendar-days"></i> Calendar</h2>
+                    <div class="row mt-2">
+                        <input type="date" id="calDate">
+                        <select id="calType">
+                            <option value="holiday">Full Holiday</option>
+                            <option value="partial">Partial Day (e.g., half day)</option>
+                        </select>
+                        <input type="text" id="calNote" placeholder="Note (e.g., Independence Day)">
+                        <button onclick="addCalendarDay()" style="max-width:100px"><i class="fa-solid fa-plus"></i> Add</button>
+                    </div>
+                    <p class="info" id="calMsg"></p>
+                    <button class="secondary mt-2" onclick="loadGhanaHolidays()"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Load Ghana Holidays</button>
+                    <div id="calendarList" class="mt-2"></div>
+                </div>
+
+                <!-- Terms Panel -->
+                <div id="setting-terms" class="settings-panel">
+                    <h2><i class="fa-solid fa-calendar-check"></i> Terms</h2>
+                    <p class="text-muted">Creating a new term deactivates the old one. Price rules are tied to the active term.</p>
+                    <div class="row">
+                        <input type="text" id="termName" placeholder="Term name (e.g., Term 1 2025/2026)">
+                        <input type="date" id="termStart">
+                        <input type="date" id="termEnd">
+                    </div>
+                    <button onclick="createTerm()" style="max-width:200px"><i class="fa-solid fa-plus"></i> Create Term</button>
+                    <p class="info" id="termMsg"></p>
+                    <div id="termsList" class="mt-2"></div>
+                </div>
+
+                <!-- Password Panel -->
+                <div id="setting-password" class="settings-panel">
+                    <h2><i class="fa-solid fa-key"></i> Change Admin Password</h2>
+                    <div class="row">
+                        <input type="password" id="setOldPw" placeholder="Current password">
+                        <input type="password" id="setNewPw" placeholder="New password" minlength="4">
+                    </div>
+                    <button onclick="changeAdminPassword()" style="max-width:200px"><i class="fa-solid fa-floppy-disk"></i> Change Password</button>
+                    <p class="info" id="settingsMsg"></p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let activeTerm = null;
+        let selectedClassId = null;
+
+        window.addEventListener('load', async () => {
+            await window.dbReady;
+            if (!requireSchool()) return;
+            document.getElementById('loginSchoolName').textContent = getActiveSchoolName();
+
+            const code = getActiveSchoolCode();
+            let admin = await db.admins.where('schoolCode').equals(code).first();
+            if (!admin) await db.admins.add({ schoolCode: code, password: 'admin123' });
+
+            if (localStorage.getItem('adminLoggedIn') === 'true') showDashboard();
+        });
+
+        document.getElementById('adminLoginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const pw = document.getElementById('adminPassword').value;
+            const errBox = document.getElementById('loginError');
+            errBox.textContent = '';
+
+            const admin = await db.admins.where('schoolCode').equals(getActiveSchoolCode()).first();
+            if (!admin || admin.password !== pw) { errBox.textContent = 'Incorrect password.'; return; }
+
+            localStorage.setItem('adminLoggedIn', 'true');
+            if (admin.password === 'admin123') {
+                document.getElementById('loginView').style.display = 'none';
+                document.getElementById('changePwView').style.display = 'flex';
+                return;
+            }
+            showDashboard();
+        });
+
+        document.getElementById('changePwForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const pw1 = document.getElementById('newPw').value;
+            const pw2 = document.getElementById('newPwConfirm').value;
+            const errBox = document.getElementById('changePwError');
+            errBox.textContent = '';
+
+            if (pw1 !== pw2) { errBox.textContent = 'Passwords do not match.'; return; }
+            if (pw1 === 'admin123') { errBox.textContent = 'Please choose a different password.'; return; }
+
+            const admin = await db.admins.where('schoolCode').equals(getActiveSchoolCode()).first();
+            await db.admins.update(admin.id, { password: pw1 });
+
+            document.getElementById('changePwView').style.display = 'none';
+            showDashboard();
+        });
+
+        async function showDashboard() {
+            document.getElementById('loginView').style.display = 'none';
+            document.getElementById('changePwView').style.display = 'none';
+            document.getElementById('dashboardView').style.display = 'block';
+            document.getElementById('dashSchoolName').textContent = getActiveSchoolName();
+
+            await refreshActiveTerm();
+            await refreshAll();
+        }
+
+        function switchTab(name, btn) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + name).style.display = 'block';
+            btn.classList.add('active');
+
+            if (name === 'approvals') renderApprovals();
+            if (name === 'summary') renderSummary();
+            if (name === 'students') renderStudentClassButtons();
+        }
+
+        function logoutAdmin() {
+            localStorage.removeItem('adminLoggedIn');
+            window.location.href = 'school.html';
+        }
+
+        async function refreshActiveTerm() {
+            const terms = await db.terms.where('schoolCode').equals(getActiveSchoolCode()).toArray();
+            activeTerm = terms.find(t => t.status === 'active') || null;
+            const lbl = document.getElementById('currentTermLabel');
+            if (lbl) {
+                lbl.textContent = activeTerm ? `Active term: ${activeTerm.name}` : '⚠️ No active term. Create one.';
+            }
+        }
+
+        async function refreshAll() {
+            await refreshSchoolClassPassword();
+            await refreshClasses();
+            await refreshPriceClassDropdown();
+            await refreshPriceRules();
+            await refreshCalendar();
+            await refreshTerms();
+        }
+
+        // CLASSES
+        async function refreshSchoolClassPassword() {
+            const school = await db.schools.get(getActiveSchoolCode());
+            document.getElementById('schoolClassPassword').value = school.classesPassword || '';
+        }
+
+        async function saveSchoolClassPassword() {
+            const pw = document.getElementById('schoolClassPassword').value.trim();
+            const msg = document.getElementById('schoolClassPwMsg');
+            if (!pw) { msg.textContent = 'Password cannot be empty.'; return; }
+            await db.schools.update(getActiveSchoolCode(), { classesPassword: pw });
+            msg.textContent = 'School-wide class password saved.';
+        }
+
+        async function createClass() {
+            const name = document.getElementById('newClassName').value.trim();
+            const level = document.getElementById('newClassLevel').value;
+            const msg = document.getElementById('createClassMsg');
+            msg.textContent = '';
+            if (!name || !level) { msg.textContent = 'Class name and Level required.'; return; }
+
+            const code = getActiveSchoolCode();
+            const existing = await db.classes.where({schoolCode: code, name}).first();
+            if (existing) { msg.textContent = 'A class with this name already exists.'; return; }
+
+            await db.classes.add({
+                schoolCode: code, name: name, level: level, createdAt: new Date().toISOString()
+            });
+
+            document.getElementById('newClassName').value = '';
+            document.getElementById('newClassLevel').value = '';
+            msg.textContent = `Class "${name}" (${level}) created.`;
+            await refreshClasses();
+            await refreshPriceClassDropdown();
+        }
+
+        async function refreshClasses() {
+            const classes = await db.classes.where('schoolCode').equals(getActiveSchoolCode()).toArray();
+            const box = document.getElementById('classesList');
+            if (classes.length === 0) { box.innerHTML = '<div class="empty">No classes yet.</div>'; return; }
+
+            let html = `<table><thead><tr><th>Class Name</th><th>Level</th><th>Students</th><th>Action</th></tr></thead><tbody>`;
+            for (const c of classes) {
+                const count = await db.students.where({classId: c.id}).filter(s => s.status !== 'removed').count();
+                html += `<tr id="class-row-${c.id}">
+                    <td class="class-name-cell"><strong>${escapeHTML(c.name)}</strong></td>
+                    <td class="class-level-cell">${escapeHTML(c.level || 'Unassigned')}</td>
+                    <td>${count}</td>
+                    <td class="class-action-cell">
+                        <button class="secondary" style="width:auto;padding:4px 10px;margin:0;font-size:0.85rem" onclick="editClassMode(${c.id}, '${escapeHTML(c.name)}', '${escapeHTML(c.level)}')"><i class="fa-solid fa-pen"></i></button>
+                    </td>
+                </tr>`;
+            }
+            html += `</tbody></table>`;
+            box.innerHTML = html;
+        }
+
+        function editClassMode(id, currentName, currentLevel) {
+            const row = document.getElementById('class-row-' + id);
+            row.querySelector('.class-name-cell').innerHTML = `<input type="text" id="edit-name-${id}" value="${currentName}" style="padding:6px; margin:0;">`;
+            row.querySelector('.class-level-cell').innerHTML = `
+                <select id="edit-level-${id}" style="padding:6px; margin:0;">
+                    <option value="Pre-School" ${currentLevel === 'Pre-School' ? 'selected' : ''}>Pre-School</option>
+                    <option value="Lower Primary" ${currentLevel === 'Lower Primary' ? 'selected' : ''}>Lower Primary</option>
+                    <option value="Upper Primary" ${currentLevel === 'Upper Primary' ? 'selected' : ''}>Upper Primary</option>
+                    <option value="JHS" ${currentLevel === 'JHS' ? 'selected' : ''}>JHS</option>
+                </select>`;
+            row.querySelector('.class-action-cell').innerHTML = `
+                <button class="success" style="width:auto;padding:4px 10px;margin:0;font-size:0.85rem" onclick="saveEditedClass(${id})"><i class="fa-solid fa-check"></i></button>
+                <button class="secondary" style="width:auto;padding:4px 10px;margin:0;font-size:0.85rem" onclick="refreshClasses()"><i class="fa-solid fa-xmark"></i></button>`;
+        }
+
+        async function saveEditedClass(id) {
+            const newName = document.getElementById('edit-name-' + id).value.trim();
+            const newLevel = document.getElementById('edit-level-' + id).value;
+            if (!newName) { showToast('Class name cannot be empty.', 'error'); return; }
+
+            const code = getActiveSchoolCode();
+            const existing = await db.classes.where({schoolCode: code, name: newName}).first();
+            if (existing && existing.id !== id) { showToast('Another class with this name already exists.', 'error'); return; }
+
+            await db.classes.update(id, { name: newName, level: newLevel });
+            showToast('Class updated successfully.', 'success');
+            await refreshClasses();
+            await refreshPriceClassDropdown();
+        }
+
+        // PRICES
+        function togglePriceScope() {
+            const scope = document.getElementById('priceScope').value;
+            document.getElementById('priceLevelWrapper').style.display = scope === 'level' ? 'block' : 'none';
+            document.getElementById('priceClassWrapper').style.display = scope === 'class' ? 'block' : 'none';
+        }
+
+        async function refreshPriceClassDropdown() {
+            const classes = await db.classes.where('schoolCode').equals(getActiveSchoolCode()).toArray();
+            const sel = document.getElementById('priceClassTarget');
+            sel.innerHTML = classes.map(c => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`).join('');
+        }
+
+        async function savePriceRule() {
+            const msg = document.getElementById('pricesMsg');
+            msg.textContent = '';
+            if (!activeTerm) { msg.textContent = '⚠️ Create and activate a term first.'; return; }
+
+            const scope = document.getElementById('priceScope').value;
+            let target = '';
+            if (scope === 'level') target = document.getElementById('priceLevelTarget').value;
+            if (scope === 'class') target = document.getElementById('priceClassTarget').value;
+
+            const breakfast = parseFloat(document.getElementById('priceBreakfast').value) || 0;
+            const lunch = parseFloat(document.getElementById('priceLunch').value) || 0;
+            const classes = parseFloat(document.getElementById('priceClasses').value) || 0;
+
+            const existing = await db.prices.where({termId: activeTerm.id, ruleType: scope, ruleTarget: target}).first();
+            if (existing) await db.prices.delete(existing.id);
+
+            await db.prices.add({
+                schoolCode: getActiveSchoolCode(),
+                termId: activeTerm.id,
+                ruleType: scope,
+                ruleTarget: target,
+                breakfast, lunch, classes
+            });
+
+            msg.textContent = 'Price rule saved successfully.';
+            document.getElementById('priceBreakfast').value = '';
+            document.getElementById('priceLunch').value = '';
+            document.getElementById('priceClasses').value = '';
+            await refreshPriceRules();
+        }
+
+        async function refreshPriceRules() {
+            const box = document.getElementById('priceRulesList');
+            if (!activeTerm) { box.innerHTML = '<div class="empty">No active term.</div>'; return; }
+
+            const rules = await db.prices.where({termId: activeTerm.id}).toArray();
+            if (rules.length === 0) { box.innerHTML = '<div class="empty">No pricing rules set for this term.</div>'; return; }
+
+            box.innerHTML = `<table class="compact">
+                <thead><tr><th>Scope</th><th>Breakfast</th><th>Lunch</th><th>Classes</th><th></th></tr></thead>
+                <tbody>
+                    ${rules.map(r => {
+                        let label = 'School-Wide';
+                        if (r.ruleType === 'level') label = `Level: ${escapeHTML(r.ruleTarget)}`;
+                        if (r.ruleType === 'class') label = `Class: ${escapeHTML(r.ruleTarget)}`;
+                        return `<tr>
+                            <td><strong>${label}</strong></td>
+                            <td>${formatGHS(r.breakfast)}</td>
+                            <td>${formatGHS(r.lunch)}</td>
+                            <td>${formatGHS(r.classes)}</td>
+                            <td><button class="danger" style="width:auto;padding:4px 10px;margin:0;font-size:0.8rem" onclick="deletePriceRule(${r.id})"><i class="fa-solid fa-trash"></i></button></td>
+                        </tr>`;
+                    }).join('')}
+                </tbody>
+            </table>`;
+        }
+
+        async function deletePriceRule(id) {
+            if (!confirm('Delete this pricing rule?')) return;
+            await db.prices.delete(id);
+            await refreshPriceRules();
+        }
+
+        // STUDENTS
+        async function renderStudentClassButtons() {
+            const classes = await db.classes.where('schoolCode').equals(getActiveSchoolCode()).toArray();
+            const box = document.getElementById('studentClassButtons');
+            if (classes.length === 0) { box.innerHTML = '<div class="empty">No classes yet.</div>'; return; }
+
+            box.innerHTML = classes.map(c =>
+                `<button class="class-btn ${c.id === selectedClassId ? 'active' : ''}" onclick="openClassStudents(${c.id}, '${escapeHTML(c.name)}', this)">${escapeHTML(c.name)}</button>`
+            ).join('');
+        }
+
+        async function openClassStudents(classId, className, btnElement) {
+            selectedClassId = classId;
+            if (btnElement) {
+                document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
+                btnElement.classList.add('active');
+            }
+
+            const container = document.getElementById('studentListContainer');
+            const listBox = document.getElementById('studentList');
+            const removedBox = document.getElementById('removedStudentsSection');
+            const removedList = document.getElementById('removedStudentsList');
+
+            container.style.display = 'block';
+            document.getElementById('studentListTitle').innerHTML = `<i class="fa-solid fa-users"></i> Students in ${className}`;
+
+            const allStudents = await db.students.where({classId: classId}).toArray();
+            const activeStudents = allStudents.filter(s => s.status !== 'removed');
+            const removedStudents = allStudents.filter(s => s.status === 'removed');
+
+            if (activeStudents.length === 0) {
+                listBox.innerHTML = '<div class="empty">No students.</div>';
+            } else {
+                const allCfs = await db.carryforwards.where('schoolCode').equals(getActiveSchoolCode()).toArray();
+                activeStudents.forEach(s => {
+                    const studentCfs = allCfs.filter(cf => cf.studentId === s.id);
+                    let daysLeft = 0;
+                    studentCfs.forEach(cf => {
+                        let d = cf.startDate, used = 0;
+                        const today = todayISO();
+                        while (d < today && used < cf.daysCount) { used++; d = addDays(d, 1); }
+                        if (used < cf.daysCount) daysLeft += (cf.daysCount - used);
+                    });
+                    if (daysLeft > 0) { s._isCf = true; s._cfDays = daysLeft; }
+                });
+
+                const males = activeStudents.filter(s => s.gender === 'male').sort((a,b) => a.name.localeCompare(b.name));
+                const females = activeStudents.filter(s => s.gender === 'female').sort((a,b) => a.name.localeCompare(b.name));
+
+                function buildRows(list) {
+                    if (list.length === 0) return `<tr><td colspan="5" class="text-muted text-center">None</td></tr>`;
+                    return list.map(s => {
+                        let badge = '<span class="badge green">Regular</span>';
+                        if (s.status === 'office') badge = '<span class="badge blue">Office</span>';
+                        else if (s._isCf) badge = `<span class="badge" style="background:#fef3cd;color:#856404">Carryforward</span>`;
+
+                        let typeText = '';
+                        if (s.mealType === 'lunch') typeText = 'Lunch Only';
+                        if (s.mealType === 'breakfast') typeText = 'Breakfast Only';
+                        if (s.mealType === 'both') typeText = 'Lunch + Breakfast';
+
+                        return `<tr>
+                            <td>${escapeHTML(s.name)}</td>
+                            <td>${badge}</td>
+                            <td class="text-muted">${typeText || '—'}</td>
+                            <td>
+                                ${s.status === 'office'
+                                    ? `<div style="display:flex; gap:5px; flex-wrap:wrap;"><select class="inline-select" id="office-type-${s.id}">
+                                        <option value="lunch" ${s.mealType === 'lunch' ? 'selected' : ''}>Lunch Only</option>
+                                        <option value="breakfast" ${s.mealType === 'breakfast' ? 'selected' : ''}>Breakfast Only</option>
+                                        <option value="both" ${s.mealType === 'both' ? 'selected' : ''}>Both</option>
+                                       </select>
+                                       <button class="secondary" style="width:auto;padding:4px 10px;margin:0;font-size:0.8rem" onclick="toggleOffice(${s.id})">Make Regular</button></div>`
+                                    : `<div style="display:flex; gap:5px; flex-wrap:wrap;"><select class="inline-select" id="office-type-${s.id}">
+                                        <option value="lunch">Lunch Only</option>
+                                        <option value="breakfast">Breakfast Only</option>
+                                        <option value="both">Both</option>
+                                       </select>
+                                       <button class="secondary" style="width:auto;padding:4px 10px;margin:0;font-size:0.8rem" onclick="toggleOffice(${s.id})">Make Office</button></div>`}
+                            </td>
+                            <td><button class="danger" style="width:auto;padding:4px 10px;margin:0;font-size:0.8rem" onclick="removeStudent(${s.id})"><i class="fa-solid fa-trash"></i></button></td>
+                        </tr>`;
+                    }).join('');
+                }
+
+                listBox.innerHTML = `<table class="compact">
+                    <thead><tr><th>Name</th><th>Status</th><th>Type</th><th>Office Settings</th><th>Remove</th></tr></thead>
+                    <tbody>
+                        <tr><td colspan="5" class="gender-header">Male Students</td></tr>
+                        ${buildRows(males)}
+                        <tr><td colspan="5" class="gender-header">Female Students</td></tr>
+                        ${buildRows(females)}
+                    </tbody>
+                </table>`;
+            }
+
+            if (removedStudents.length > 0) {
+                removedBox.style.display = 'block';
+                removedList.innerHTML = `<table class="compact">
+                    <thead><tr><th>Name</th><th>Action</th></tr></thead>
+                    <tbody>
+                        ${removedStudents.map(s => `
+                            <tr>
+                                <td>${escapeHTML(s.name)}</td>
+                                <td><button class="success" style="width:auto;padding:4px 10px;margin:0;font-size:0.8rem" onclick="readdStudent(${s.id})"><i class="fa-solid fa-rotate-left"></i> Readd</button></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+            } else {
+                removedBox.style.display = 'none';
+            }
+        }
+
+        async function toggleOffice(studentId) {
+            const s = await db.students.get(studentId);
+            if (s.status === 'office') {
+                await db.students.update(studentId, { status: 'active', mealType: null });
+            } else {
+                const typeSel = document.getElementById('office-type-' + studentId);
+                const mealType = typeSel ? typeSel.value : 'both';
+                await db.students.update(studentId, { status: 'office', mealType });
+            }
+            openClassStudents(s.classId, 'Class', null);
+            showToast(`Student updated.`, 'success');
+        }
+
+        async function removeStudent(studentId) {
+            if (!confirm('Remove this student from the active list?')) return;
+            const s = await db.students.get(studentId);
+            await db.students.update(studentId, { status: 'removed' });
+            openClassStudents(s.classId, 'Class', null);
+        }
+
+        async function readdStudent(studentId) {
+            const s = await db.students.get(studentId);
+            await db.students.update(studentId, { status: 'active' });
+            openClassStudents(s.classId, 'Class', null);
+        }
+
+        // APPROVALS
+        async function renderApprovals() {
+            const box = document.getElementById('approvalsList');
+            const today = todayISO();
+            const code = getActiveSchoolCode();
+
+            const records = await db.dailyRecords.where({schoolCode: code, date: today, status: 'posted'}).toArray();
+            if (records.length === 0) {
+                box.innerHTML = '<div class="empty">No pending approvals for today.</div>';
+                return;
+            }
+
+            let html = '';
+            for (const r of records) {
+                const cls = await db.classes.get(r.classId);
+                const entries = await db.entries.where({dailyRecordId: r.id}).toArray();
+                const students = await db.students.where('schoolCode').equals(code).toArray();
+
+                let presentCount = 0, absentCount = 0, lunchPaid = 0, breakfastPaid = 0, carryforwardCount = 0;
+                let lunchTotal = 0, breakfastTotal = 0, classesTotal = 0, cfAmountToday = 0;
+                let notPaidList = [];
+
+                const prices = await getPriceRuleForClass(cls, r.termId);
+                const lp = prices.lunch, bp = prices.breakfast, cp = prices.classes;
+
+                const studentIds = students.map(s => s.id);
+                const allCfs = await db.carryforwards.where('schoolCode').equals(code).toArray();
+                allCfs.forEach(cf => {
+                    if (studentIds.includes(cf.studentId) && cf.createdAt && cf.createdAt.startsWith(today)) {
+                        if (cf.amountPaid > 0) {
+                            cfAmountToday += cf.amountPaid;
+                            carryforwardCount++;
+                        }
+                    }
+                });
+
+                entries.forEach(e => {
+                    if (e.present) presentCount++;
+                    else absentCount++;
+                    if (e.lunch) { lunchPaid++; lunchTotal += lp; classesTotal += cp; }
+                    if (e.breakfast) { breakfastPaid++; breakfastTotal += bp; }
+                    if (e.other) {
+                        const s = students.find(x => x.id === e.studentId);
+                        notPaidList.push(`<strong>${escapeHTML(s ? s.name : 'Unknown')}</strong> (${e.other === 'not_paid' ? 'Not Paid' : 'Paid Less'}) - ${escapeHTML(e.reason || 'No reason')}`);
+                    }
+                });
+
+                html += `<div class="approval-card">
+                    <h3>${escapeHTML(cls.name)} <span class="badge blue">Pending</span></h3>
+
+                    <h4 class="mt-2" style="font-size:0.9rem;"><i class="fa-solid fa-users"></i> Student Summary</h4>
+                    <div class="line"><span>Present:</span> <strong>${presentCount}</strong></div>
+                    <div class="line"><span>Absent:</span> <strong>${absentCount}</strong></div>
+                    <div class="line"><span>Paid Lunch:</span> <strong>${lunchPaid}</strong></div>
+                    <div class="line"><span>Paid Breakfast:</span> <strong>${breakfastPaid}</strong></div>
+                    <div class="line"><span>Paid Carryforward:</span> <strong>${carryforwardCount}</strong></div>
+
+                    <h4 class="mt-2" style="font-size:0.9rem;"><i class="fa-solid fa-coins"></i> Financial Summary</h4>
+                    <div class="line"><span>Lunch:</span> <strong>${formatGHS(lunchTotal)}</strong></div>
+                    <div class="line"><span>Breakfast:</span> <strong>${formatGHS(breakfastTotal)}</strong></div>
+                    <div class="line"><span>Classes Fee:</span> <strong>${formatGHS(classesTotal)}</strong></div>
+                    <div class="line"><span>Carryforward Amount:</span> <strong>${formatGHS(cfAmountToday)}</strong></div>
+                    <div class="line grand"><span>Total Collected:</span> <span>${formatGHS(lunchTotal+breakfastTotal+classesTotal+cfAmountToday)}</span></div>
+
+                    <h4 class="mt-2" style="font-size:0.9rem;"><i class="fa-solid fa-circle-exclamation"></i> Exceptions / Not Paid:</h4>
+                    <div style="font-size:0.85rem; color:#991b1b;">${notPaidList.length ? notPaidList.join('<br>') : 'None'}</div>
+
+                    <div class="row mt-2">
+                        <button class="success" onclick="approveRecord(${r.id})"><i class="fa-solid fa-check"></i> Approve</button>
+                        <button class="danger" onclick="rejectRecord(${r.id})"><i class="fa-solid fa-xmark"></i> Deny Request</button>
+                    </div>
+                </div>`;
+            }
+            box.innerHTML = html;
+        }
+
+        async function approveRecord(recordId) {
+            await db.dailyRecords.update(recordId, { status: 'approved' });
+            showToast('Approved successfully.', 'success');
+            renderApprovals();
+            renderSummary();
+        }
+
+        async function rejectRecord(recordId) {
+            if (!confirm('Are you sure you want to deny this approval request? The teacher will have to resubmit.')) return;
+            await db.dailyRecords.update(recordId, { status: 'data entry', rejectionNote: 'Denied by Admin' });
+            showToast('Request denied and returned to teacher.', 'error');
+            renderApprovals();
+        }
+
+        // SUMMARY
+        async function renderSummary() {
+            const box = document.getElementById('summaryContent');
+            const today = todayISO();
+            const code = getActiveSchoolCode();
+
+            const records = await db.dailyRecords.where({schoolCode: code, date: today, status: 'approved'}).toArray();
+            if (records.length === 0) {
+                box.innerHTML = '<div class="empty">No approved records for today yet.</div>';
+                return;
+            }
+
+            let totalPresent = 0, totalLunch = 0, totalBreakfast = 0, totalNotPaid = 0, totalCfCount = 0;
+            let sumLunch = 0, sumBreakfast = 0, sumClasses = 0, sumCfAmount = 0;
+
+            const allCfs = await db.carryforwards.where('schoolCode').equals(code).toArray();
+            allCfs.forEach(cf => {
+                if (cf.createdAt && cf.createdAt.startsWith(today) && cf.amountPaid > 0) {
+                    sumCfAmount += cf.amountPaid;
+                    totalCfCount++;
+                }
+            });
+
+            for (const r of records) {
+                const cls = await db.classes.get(r.classId);
+                const entries = await db.entries.where({dailyRecordId: r.id}).toArray();
+
+                const prices = await getPriceRuleForClass(cls, r.termId);
+                const lp = prices.lunch, bp = prices.breakfast, cp = prices.classes;
+
+                entries.forEach(e => {
+                    if (e.present) totalPresent++;
+                    if (e.lunch) { totalLunch++; sumLunch += lp; sumClasses += cp; }
+                    if (e.breakfast) { totalBreakfast++; sumBreakfast += bp; }
+                    if (e.other === 'not_paid') totalNotPaid++;
+                });
+            }
+
+            box.innerHTML = `
+                <table class="summary-table">
+                    <tr><th>Total Students Present in School</th><td><strong>${totalPresent}</strong></td></tr>
+                    <tr><th>Total Paid for Lunch (All Classes)</th><td><strong>${totalLunch}</strong></td></tr>
+                    <tr><th>Total Paid for Breakfast (All Classes)</th><td><strong>${totalBreakfast}</strong></td></tr>
+                    <tr><th>Total Paid Carryforward</th><td><strong>${totalCfCount}</strong></td></tr>
+                    <tr><th>Total Did Not Pay Lunch</th><td style="color:var(--danger)"><strong>${totalNotPaid}</strong></td></tr>
+                </table>
+                <h3 class="mt-2"><i class="fa-solid fa-coins"></i> Financial Sum Total</h3>
+                <table class="summary-table">
+                    <tr><th>Total Lunch Amount</th><td>${formatGHS(sumLunch)}</td></tr>
+                    <tr><th>Total Breakfast Amount</th><td>${formatGHS(sumBreakfast)}</td></tr>
+                    <tr><th>Total Classes Amount</th><td>${formatGHS(sumClasses)}</td></tr>
+                    <tr><th>Total Carryforward Amount Collected</th><td>${formatGHS(sumCfAmount)}</td></tr>
+                    <tr><th style="background:var(--primary);color:white">Grand Total Collected</th><td style="background:var(--primary);color:white;font-weight:bold">${formatGHS(sumLunch+sumBreakfast+sumClasses+sumCfAmount)}</td></tr>
+                </table>
+            `;
+        }
+
+        async function getPriceRuleForClass(cls, termId) {
+            let rule = await db.prices.where({termId: termId, ruleType: 'class', ruleTarget: cls.name}).first();
+            if (rule) return rule;
+            rule = await db.prices.where({termId: termId, ruleType: 'level', ruleTarget: cls.level}).first();
+            if (rule) return rule;
+            rule = await db.prices.where({termId: termId, ruleType: 'school', ruleTarget: ''}).first();
+            if (rule) return rule;
+            return { breakfast: 0, lunch: 0, classes: 0 };
+        }
+
+        // SETTINGS
+        function openSetting(name, btn) {
+            document.querySelectorAll('.settings-panel').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.settings-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('setting-' + name).classList.add('active');
+            btn.classList.add('active');
+
+            if (name === 'prices') refreshPriceRules();
+        }
+
+        async function addCalendarDay() {
+            const msg = document.getElementById('calMsg');
+            msg.textContent = '';
+            if (!activeTerm) { msg.textContent = 'Create and activate a term first.'; return; }
+            const date = document.getElementById('calDate').value;
+            const type = document.getElementById('calType').value;
+            const note = document.getElementById('calNote').value.trim();
+            if (!date) { msg.textContent = 'Pick a date.'; return; }
+
+            const existing = await db.calendar.where({termId: activeTerm.id, date}).first();
+            if (existing) { msg.textContent = 'That date is already in the calendar.'; return; }
+
+            await db.calendar.add({ schoolCode: getActiveSchoolCode(), termId: activeTerm.id, date, type, note });
+            document.getElementById('calDate').value = '';
+            document.getElementById('calNote').value = '';
+            msg.textContent = 'Added.';
+            await refreshCalendar();
+        }
+
+        async function loadGhanaHolidays() {
+            const msg = document.getElementById('calMsg');
+            msg.textContent = '';
+            if (!activeTerm) { msg.textContent = 'Create and activate a term first.'; return; }
+
+            const start = new Date(activeTerm.startDate + 'T00:00:00');
+            const end = new Date(activeTerm.endDate + 'T00:00:00');
+            const code = getActiveSchoolCode();
+            let added = 0;
+
+            for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
+                for (const h of GHANA_PUBLIC_HOLIDAYS) {
+                    const d = new Date(year, h.month - 1, h.day);
+                    if (d >= start && d <= end) {
+                        const iso = d.toISOString().slice(0, 10);
+                        const existing = await db.calendar.where({termId: activeTerm.id, date: iso}).first();
+                        if (!existing) {
+                            await db.calendar.add({ schoolCode: code, termId: activeTerm.id, date: iso, type: 'holiday', note: h.name });
+                            added++;
+                        }
+                    }
+                }
+            }
+            msg.textContent = `Loaded ${added} holidays into this term.`;
+            await refreshCalendar();
+        }
+
+        async function refreshCalendar() {
+            const box = document.getElementById('calendarList');
+            if (!activeTerm) { box.innerHTML = '<div class="empty">No active term.</div>'; return; }
+            const days = await db.calendar.where('termId').equals(activeTerm.id).toArray();
+            days.sort((a, b) => a.date.localeCompare(b.date));
+            if (days.length === 0) { box.innerHTML = '<div class="empty">No calendar days yet.</div>'; return; }
+
+            box.innerHTML = `
+                <table>
+                    <thead><tr><th>Date</th><th>Type</th><th>Note</th><th></th></tr></thead>
+                    <tbody>
+                        ${days.map(d => `
+                            <tr>
+                                <td>${formatDateReadable(d.date)}</td>
+                                <td>${d.type === 'holiday'
+                                    ? '<span class="badge red">Holiday</span>'
+                                    : '<span class="badge blue">Partial</span>'}</td>
+                                <td class="text-muted">${escapeHTML(d.note || '—')}</td>
+                                <td><button class="secondary" style="width:auto;padding:4px 10px;font-size:0.8rem;margin:0" onclick="removeCalendarDay(${d.id})"><i class="fa-solid fa-trash"></i></button></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function removeCalendarDay(id) {
+            await db.calendar.delete(id);
+            await refreshCalendar();
+        }
+
+        async function createTerm() {
+            const msg = document.getElementById('termMsg');
+            msg.textContent = '';
+            const name = document.getElementById('termName').value.trim();
+            const startDate = document.getElementById('termStart').value;
+            const endDate = document.getElementById('termEnd').value;
+            if (!name || !startDate || !endDate) { msg.textContent = 'All fields required.'; return; }
+            if (endDate <= startDate) { msg.textContent = 'End date must be after start date.'; return; }
+
+            const code = getActiveSchoolCode();
+            const terms = await db.terms.where('schoolCode').equals(code).toArray();
+            for (const t of terms) {
+                if (t.status === 'active') await db.terms.update(t.id, { status: 'past' });
+            }
+
+            await db.terms.add({ schoolCode: code, name, startDate, endDate, status: 'active' });
+
+            document.getElementById('termName').value = '';
+            document.getElementById('termStart').value = '';
+            document.getElementById('termEnd').value = '';
+            msg.textContent = `Term "${name}" created and set as active.`;
+            await refreshActiveTerm();
+            await refreshTerms();
+            await refreshPriceRules();
+            await refreshCalendar();
+        }
+
+        async function refreshTerms() {
+            const terms = await db.terms.where('schoolCode').equals(getActiveSchoolCode()).toArray();
+            const box = document.getElementById('termsList');
+            if (terms.length === 0) { box.innerHTML = '<div class="empty">No terms yet.</div>'; return; }
+            box.innerHTML = `
+                <table>
+                    <thead><tr><th>Term</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+                    <tbody>
+                        ${terms.map(t => `
+                            <tr>
+                                <td><strong>${escapeHTML(t.name)}</strong></td>
+                                <td>${t.startDate}</td>
+                                <td>${t.endDate}</td>
+                                <td>${t.status === 'active'
+                                    ? '<span class="badge green">Active</span>'
+                                    : '<span class="badge gray">Past</span>'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function changeAdminPassword() {
+            const msg = document.getElementById('settingsMsg');
+            msg.textContent = '';
+            const oldPw = document.getElementById('setOldPw').value;
+            const newPw = document.getElementById('setNewPw').value;
+            if (!oldPw || !newPw) { msg.textContent = 'Both fields required.'; return; }
+            if (newPw.length < 4) { msg.textContent = 'New password must be at least 4 characters.'; return; }
+
+            const admin = await db.admins.where('schoolCode').equals(getActiveSchoolCode()).first();
+            if (admin.password !== oldPw) { msg.textContent = 'Current password is wrong.'; return; }
+
+            await db.admins.update(admin.id, { password: newPw });
+            document.getElementById('setOldPw').value = '';
+            document.getElementById('setNewPw').value = '';
+            msg.textContent = 'Password changed successfully.';
+        }
+    </script>
+</body>
+</html>

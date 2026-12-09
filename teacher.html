@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Panel</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://unpkg.com/dexie@4.0.4/dist/dexie.min.js"></script>
+    <script src="db.js"></script>
+    <script src="script.js" defer></script>
+    <style>
+        .teacher-header { background: var(--primary); color: white; padding: 0.9rem 1.2rem;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 0.5rem; box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+            position: sticky; top: 0; z-index: 50; }
+        .teacher-header h1 { font-size: 1rem; margin: 0; display: flex; align-items: center; gap: 8px; }
+        .teacher-header h1 i { color: var(--accent); }
+        .teacher-header .right { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .teacher-header select { width: auto; padding: 7px 10px; font-size: 0.85rem; margin: 0; }
+        .teacher-header button { width: auto; padding: 8px 14px; margin: 0; font-size: 0.85rem; }
+
+        .banner { padding: 0.85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem; font-size: 0.9rem;
+                  display: flex; align-items: center; gap: 8px; }
+        .banner.warn    { background: #fef3cd; color: #856404; border: 1px solid #ffeeba; }
+        .banner.danger  { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .banner.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .banner.info    { background: #dbeafe; color: #1e3a8a; border: 1px solid #bfdbfe; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .sub-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .sub-tab { padding: 8px 14px; background: #e2e8f0; border: none; border-radius: var(--radius-sm);
+                   cursor: pointer; font-size: 0.9rem; color: var(--text-muted); width: auto; margin: 0;
+                   font-weight: 600; }
+        .sub-tab.active { background: var(--primary); color: white; }
+        .sub-content { display: none; }
+        .sub-content.active { display: block; }
+
+        .totals-bar { position: sticky; bottom: 0; background: var(--primary); color: white;
+            padding: 0.85rem 1rem; margin: 1rem -1.6rem -1.6rem; font-size: 0.85rem;
+            display: flex; gap: 1.5rem; flex-wrap: wrap; border-radius: 0 0 var(--radius) var(--radius); }
+
+        .summary-box { background: #f8fafc; padding: 1.1rem 1.2rem; border-radius: var(--radius-sm);
+                       margin-bottom: 1rem; border: 1px solid var(--border); }
+        .summary-box .line { display: flex; justify-content: space-between;
+            padding: 0.4rem 0; border-bottom: 1px dashed var(--border); }
+        .summary-box .line:last-child { border-bottom: none; }
+        .summary-box .grand { font-weight: 800; font-size: 1.1rem; color: var(--primary);
+            padding-top: 0.7rem; border-top: 2px solid var(--primary); margin-top: 0.5rem; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15,23,42,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: white; padding: 1.5rem; border-radius: var(--radius);
+            width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; position: relative;
+            box-shadow: var(--shadow-lg); }
+        .close-btn { position: absolute; top: 12px; right: 16px; font-size: 1.5rem; cursor: pointer;
+            color: var(--text-muted); font-weight: bold; background: none; border: none; width: auto;
+            padding: 0; margin: 0; }
+        .close-btn:hover { color: var(--danger); background: none; }
+
+        .student-pick { border: 1px solid var(--border); padding: 10px; margin-top: 6px;
+                        cursor: pointer; border-radius: var(--radius-sm); transition: background var(--transition); }
+        .student-pick:hover { background: #eff6ff; border-color: var(--primary-light); }
+    </style>
+</head>
+<body>
+    <div class="teacher-header">
+        <h1><i class="fa-solid fa-chalkboard-user"></i> <span id="classLabel">Loading…</span></h1>
+        <div class="right">
+            <span style="font-size:0.85rem" id="dateLabel"></span>
+            <select id="copySelect" title="Copy from">
+                <option value="">Start fresh</option>
+                <option value="prev">Copy from last school day</option>
+            </select>
+            <button class="danger" onclick="logoutClass()"><i class="fa-solid fa-right-from-bracket"></i> Exit</button>
+        </div>
+    </div>
+
+    <main class="app-main" id="teacherMain" style="display:none">
+        <div id="bannerBox"></div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="students"   onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
+            <button class="tab" data-tab="attendance" onclick="switchTab('attendance', this)"><i class="fa-solid fa-clipboard-check"></i> Attendance</button>
+            <button class="tab" data-tab="payments"   onclick="switchTab('payments', this)"><i class="fa-solid fa-money-bill-wave"></i> Payments</button>
+            <button class="tab" data-tab="review"     onclick="switchTab('review', this)"><i class="fa-solid fa-clipboard-list"></i> Review &amp; Submit</button>
+        </div>
+
+        <!-- STUDENTS -->
+        <div id="tab-students" class="tab-content active">
+            <div class="section">
+                <h2><i class="fa-solid fa-user-plus"></i> Add Student to Class</h2>
+                <div class="row">
+                    <input type="text" id="newStudentName" placeholder="Student full name">
+                    <select id="newStudentGender">
+                        <option value="">-- Gender --</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                    <input type="text" id="newStudentAdmission" placeholder="Admission number (optional)">
+                </div>
+                <button onclick="addStudent()" style="max-width:200px"><i class="fa-solid fa-plus"></i> Add Student</button>
+                <p class="info" id="addStudentMsg"></p>
+            </div>
+
+            <div class="section">
+                <h2><i class="fa-solid fa-list"></i> Student List &amp; Status</h2>
+                <div id="studentList"></div>
+            </div>
+        </div>
+
+        <!-- ATTENDANCE -->
+        <div id="tab-attendance" class="tab-content">
+            <div class="section">
+                <h2><i class="fa-solid fa-clipboard-check"></i> Attendance</h2>
+                <p class="text-muted" id="attSummary">—</p>
+                <p class="text-muted" style="font-style:italic"><i class="fa-solid fa-square-check"></i> Tick Present or Absent for each student.</p>
+                <div id="attendanceTable"></div>
+            </div>
+        </div>
+
+        <!-- PAYMENTS -->
+        <div id="tab-payments" class="tab-content">
+            <div class="section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+                    <h2 style="margin:0; border:none; padding:0"><i class="fa-solid fa-money-bill-wave"></i> Payments</h2>
+                    <button class="accent" style="width:auto; margin:0;" onclick="openCarryModal()"><i class="fa-solid fa-plus"></i> Add Carryforward</button>
+                </div>
+
+                <div class="sub-tabs">
+                    <button class="sub-tab active" onclick="switchPayTab('lunch', this)"><i class="fa-solid fa-bowl-food"></i> Lunch</button>
+                    <button class="sub-tab" onclick="switchPayTab('breakfast', this)"><i class="fa-solid fa-mug-hot"></i> Breakfast</button>
+                </div>
+
+                <p class="text-muted" style="font-style:italic"><i class="fa-solid fa-hand-pointer"></i> Tap a student's row to toggle Paid / Not Paid.</p>
+
+                <div id="sub-pay-lunch" class="sub-content active">
+                    <div id="paymentsTableLunch"></div>
+                </div>
+                <div id="sub-pay-breakfast" class="sub-content">
+                    <div id="paymentsTableBreakfast"></div>
+                </div>
+            </div>
+            <div class="totals-bar" id="paymentsTotals"></div>
+        </div>
+
+        <!-- REVIEW -->
+        <div id="tab-review" class="tab-content">
+            <div class="section">
+                <h2><i class="fa-solid fa-clipboard-list"></i> Review Today's Records</h2>
+                <div id="reviewBox"></div>
+                <div style="margin-top:1rem">
+                    <button id="postBtn" class="success" onclick="postForReview()"><i class="fa-solid fa-paper-plane"></i> Post for Admin Approval</button>
+                </div>
+                <p class="info" id="reviewMsg"></p>
+            </div>
+        </div>
+    </main>
+
+    <!-- CARRYFORWARD MODAL -->
+    <div id="cfModal" class="modal-overlay" onclick="if(event.target===this) closeCarryModal()">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeCarryModal()">×</button>
+            <h2><i class="fa-solid fa-forward"></i> Add Carryforward</h2>
+            <p class="text-muted">Enter advance payment for a student.</p>
+
+            <input type="text" id="cfSearch" placeholder="Type student name to search…">
+            <div id="cfResults" style="max-height:150px; overflow-y:auto;"></div>
+
+            <div id="cfForm" style="display:none; margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
+                <strong id="cfStudentName" style="font-size:1.1rem; color: var(--primary);"></strong>
+                <div class="row mt-1">
+                    <div>
+                        <label class="text-muted">Meal Type</label>
+                        <select id="cfType" onchange="calcCfAmount()">
+                            <option value="lunch">Lunch Only</option>
+                            <option value="breakfast">Breakfast Only</option>
+                            <option value="both">Lunch + Breakfast</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-muted">Start date</label>
+                        <input type="date" id="cfStart">
+                    </div>
+                    <div>
+                        <label class="text-muted">Days (1–14)</label>
+                        <input type="number" id="cfDays" min="1" max="14" value="5" onchange="calcCfAmount()">
+                    </div>
+                    <div>
+                        <label class="text-muted">Amount (Auto)</label>
+                        <input type="number" id="cfAmount" step="0.01" min="0" readonly>
+                    </div>
+                </div>
+                <input type="text" id="cfNote" placeholder="Note (optional)">
+                <div class="row mt-1">
+                    <button class="success" onclick="saveCarryforward()"><i class="fa-solid fa-check"></i> Add Carryforward</button>
+                    <button class="secondary" onclick="closeCarryModal()">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const state = {
+            schoolCode: null, className: null, classLevel: null, classId: null,
+            term: null, prices: { breakfast: 0, lunch: 0, classes: 0 }, calendarDates: [], students: [],
+            attendance: {}, payments: {}, carryforwards: [],
+            dailyRecord: null, canEdit: true, editingStudentId: null
+        };
+
+        const OTHER_OPTIONS = [
+            { value: '',          label: '—' },
+            { value: 'not_paid',  label: 'Not Paid' },
+            { value: 'paid_less', label: 'Paid Less' }
+        ];
+
+        window.addEventListener('load', async () => {
+            if (!requireClass()) return;
+            state.schoolCode = getActiveSchoolCode();
+            state.classId = Number(localStorage.getItem('activeClassId'));
+
+            await window.dbReady;
+
+            const cls = await db.classes.get(state.classId);
+            state.className = cls.name;
+            state.classLevel = cls.level || 'Unassigned';
+
+            document.getElementById('classLabel').textContent = `${state.className} (${state.classLevel}) — ${getActiveSchoolName()}`;
+            document.getElementById('dateLabel').textContent = formatDateReadable(todayISO());
+            document.getElementById('cfStart').value = todayISO();
+
+            await loadData();
+
+            const today = todayISO();
+            const existing = await db.dailyRecords.where({classId: state.classId, date: today}).first();
+            if (existing) {
+                state.dailyRecord = existing;
+                if (existing.status === 'posted' || existing.status === 'approved') state.canEdit = false;
+                await loadExistingEntries(existing.id);
+            }
+
+            document.getElementById('teacherMain').style.display = 'block';
+            renderBanners();
+            renderStudents();
+            renderAttendance();
+            renderPayments();
+            renderReview();
+            updateCopySelect();
+
+            document.getElementById('cfSearch').addEventListener('input', onSearchCarry);
+            document.getElementById('copySelect').addEventListener('change', onCopyFrom);
+        });
+
+        async function loadData() {
+            const terms = await db.terms.where('schoolCode').equals(state.schoolCode).toArray();
+            state.term = terms.find(t => t.status === 'active') || null;
+
+            if (state.term) {
+                state.prices = await getPriceRuleForClass({ name: state.className, level: state.classLevel }, state.term.id);
+                state.calendarDates = await db.calendar.where({termId: state.term.id}).toArray();
+            }
+
+            const allStudents = await db.students.where({classId: state.classId}).toArray();
+            state.students = allStudents.filter(s => s.status !== 'removed');
+
+            const studentIds = state.students.map(s => s.id);
+            const allCfs = await db.carryforwards.where('schoolCode').equals(state.schoolCode).toArray();
+            state.carryforwards = allCfs.filter(c => studentIds.includes(c.studentId));
+        }
+
+        async function getPriceRuleForClass(cls, termId) {
+            let rule = await db.prices.where({termId: termId, ruleType: 'class', ruleTarget: cls.name}).first();
+            if (rule) return rule;
+            rule = await db.prices.where({termId: termId, ruleType: 'level', ruleTarget: cls.level}).first();
+            if (rule) return rule;
+            rule = await db.prices.where({termId: termId, ruleType: 'school', ruleTarget: ''}).first();
+            if (rule) return rule;
+            return { breakfast: 0, lunch: 0, classes: 0 };
+        }
+
+        async function loadExistingEntries(recordId) {
+            const entries = await db.entries.where({dailyRecordId: recordId}).toArray();
+            entries.forEach(e => {
+                state.attendance[e.studentId] = e.present ? 'present' : 'absent';
+                state.payments[e.studentId] = { lunch: !!e.lunch, breakfast: !!e.breakfast, other: e.other || '', reason: e.reason || '' };
+            });
+        }
+
+        async function getActiveCarryforwardDaysLeft(studentId, type) {
+            const today = todayISO();
+            let daysLeft = 0;
+
+            for (const cf of state.carryforwards) {
+                if (cf.studentId !== studentId) continue;
+                if (type === 'lunch' && !['lunch', 'both'].includes(cf.mealType)) continue;
+                if (type === 'breakfast' && !['breakfast', 'both'].includes(cf.mealType)) continue;
+
+                let d = cf.startDate;
+                let used = 0;
+
+                while (d < today && used < cf.daysCount) {
+                    if (isSchoolDay(d, state.calendarDates).ok) {
+                        const record = await db.dailyRecords.where({classId: state.classId, date: d}).first();
+                        let wasPresent = false;
+                        if (record) {
+                            const entry = await db.entries.where({dailyRecordId: record.id, studentId: studentId}).first();
+                            if (entry && entry.present) wasPresent = true;
+                        }
+                        if (wasPresent) used++;
+                    }
+                    d = addDays(d, 1);
+                }
+
+                if (used < cf.daysCount) {
+                    daysLeft += (cf.daysCount - used);
+                }
+            }
+            return daysLeft;
+        }
+
+        async function getSortedStudents() {
+            const males = state.students.filter(s => s.gender === 'male').sort((a,b) => a.name.localeCompare(b.name));
+            const females = state.students.filter(s => s.gender === 'female').sort((a,b) => a.name.localeCompare(b.name));
+            return { males, females };
+        }
+
+        async function renderBanners() {
+            const box = document.getElementById('bannerBox');
+            let html = '';
+            if (!state.term) {
+                html += `<div class="banner danger"><i class="fa-solid fa-triangle-exclamation"></i> No active term. Ask admin to create one.</div>`;
+            } else {
+                const sd = isSchoolDay(todayISO(), state.calendarDates);
+                if (!sd.ok) html += `<div class="banner danger"><i class="fa-solid fa-ban"></i> No school today — ${escapeHTML(sd.reason)}.</div>`;
+                if (state.prices.lunch === 0) html += `<div class="banner warn"><i class="fa-solid fa-triangle-exclamation"></i> Admin hasn't set prices for this class yet.</div>`;
+            }
+            if (state.dailyRecord) {
+                const s = state.dailyRecord.status;
+                if (s === 'posted') html += `<div class="banner info"><i class="fa-solid fa-hourglass-half"></i> Posted — awaiting admin approval.</div>`;
+                else if (s === 'approved') html += `<div class="banner success"><i class="fa-solid fa-circle-check"></i> Approved by admin.</div>`;
+                else if (s === 'data entry' && state.dailyRecord.rejectionNote) {
+                    html += `<div class="banner warn"><i class="fa-solid fa-triangle-exclamation"></i> Approval request was denied by Admin. You can edit the records and resubmit.</div>`;
+                }
+            }
+            box.innerHTML = html;
+        }
+
+        function switchTab(name, btn) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            btn.classList.add('active');
+            if (name === 'payments') renderPayments();
+            if (name === 'review') renderReview();
+            if (name === 'students') renderStudents();
+        }
+
+        function switchPayTab(type, btn) {
+            document.querySelectorAll('.sub-tab').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.sub-content').forEach(el => el.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('sub-pay-' + type).classList.add('active');
+        }
+
+        async function addStudent() {
+            const name = document.getElementById('newStudentName').value.trim();
+            const gender = document.getElementById('newStudentGender').value;
+            const adm = document.getElementById('newStudentAdmission').value.trim();
+            const msg = document.getElementById('addStudentMsg');
+            msg.textContent = '';
+
+            if (!name) { msg.textContent = 'Name is required.'; return; }
+            if (!gender) { msg.textContent = 'Gender is required.'; return; }
+
+            await db.students.add({
+                schoolCode: state.schoolCode, classId: state.classId,
+                name, gender, level: state.classLevel, admissionNo: adm, status: 'active', createdAt: new Date().toISOString()
+            });
+
+            document.getElementById('newStudentName').value = '';
+            document.getElementById('newStudentGender').value = '';
+            document.getElementById('newStudentAdmission').value = '';
+            msg.textContent = `Added "${name}".`;
+            await loadData();
+            renderStudents();
+            renderAttendance();
+        }
+
+        async function renderStudents() {
+            const box = document.getElementById('studentList');
+            if (state.students.length === 0) {
+                box.innerHTML = '<div class="empty">No students yet.</div>';
+                return;
+            }
+            const { males, females } = await getSortedStudents();
+            let i = 1;
+
+            async function buildRows(list) {
+                if (list.length === 0) return `<tr><td colspan="6" class="text-muted text-center">None</td></tr>`;
+                let rows = '';
+                for (const s of list) {
+                    let badge = '<span class="badge green">Regular</span>';
+                    let typeText = '';
+
+                    if (s.status === 'office') {
+                        badge = '<span class="badge blue">Office</span>';
+                        if (s.mealType === 'lunch') typeText = 'Lunch Only';
+                        if (s.mealType === 'breakfast') typeText = 'Breakfast Only';
+                        if (s.mealType === 'both') typeText = 'Lunch + Breakfast';
+                    } else {
+                        const lunchDays = await getActiveCarryforwardDaysLeft(s.id, 'lunch');
+                        const breakDays = await getActiveCarryforwardDaysLeft(s.id, 'breakfast');
+                        if (lunchDays > 0 || breakDays > 0) {
+                            badge = `<span class="badge" style="background:#fef3cd;color:#856404">Carryforward</span>`;
+                            if (lunchDays > 0 && breakDays > 0) typeText = 'Lunch + Breakfast';
+                            else if (lunchDays > 0) typeText = 'Lunch Only';
+                            else if (breakDays > 0) typeText = 'Breakfast Only';
+                        }
+                    }
+
+                    rows += `<tr id="student-row-${s.id}">
+                        <td class="text-muted" style="width:40px">${i++}</td>
+                        <td class="s-name-cell">${escapeHTML(s.name)}</td>
+                        <td class="s-gender-cell text-muted">${s.gender === 'male' ? 'M' : 'F'}</td>
+                        <td>${badge}</td>
+                        <td class="text-muted">${typeText || '—'}</td>
+                        <td class="s-action-cell" style="text-align:right; width:60px;">
+                            <button class="secondary" style="width:auto;padding:4px 8px;margin:0;font-size:0.75rem" onclick="editStudentMode(${s.id}, '${escapeHTML(s.name).replace(/'/g, "\\'")}', '${s.gender}')"><i class="fa-solid fa-pen"></i></button>
+                        </td>
+                    </tr>`;
+                }
+                return rows;
+            }
+
+            const maleRows = await buildRows(males);
+            const femaleRows = await buildRows(females);
+
+            box.innerHTML = `<table class="compact">
+                <thead><tr><th>#</th><th>Student</th><th>Gen</th><th>Status</th><th>Type</th><th></th></tr></thead>
+                <tbody>
+                    <tr><td colspan="6" class="gender-header">Male Students</td></tr>
+                    ${maleRows}
+                    <tr><td colspan="6" class="gender-header">Female Students</td></tr>
+                    ${femaleRows}
+                </tbody>
+            </table>`;
+        }
+
+        function editStudentMode(id, name, gender) {
+            const row = document.getElementById('student-row-' + id);
+            row.querySelector('.s-name-cell').innerHTML = `<input type="text" id="edit-s-name-${id}" value="${name}" style="padding:6px; margin:0; font-size:0.85rem; width:100%;">`;
+            row.querySelector('.s-gender-cell').innerHTML = `
+                <select id="edit-s-gender-${id}" style="padding:4px; margin:0; font-size:0.85rem; width:auto;">
+                    <option value="male" ${gender === 'male' ? 'selected' : ''}>M</option>
+                    <option value="female" ${gender === 'female' ? 'selected' : ''}>F</option>
+                </select>`;
+            row.querySelector('.s-action-cell').innerHTML = `
+                <button class="success" style="width:auto;padding:4px 8px;margin:0;font-size:0.75rem" onclick="saveEditedStudent(${id})"><i class="fa-solid fa-check"></i></button>`;
+        }
+
+        async function saveEditedStudent(id) {
+            const newName = document.getElementById('edit-s-name-' + id).value.trim();
+            const newGender = document.getElementById('edit-s-gender-' + id).value;
+            if (!newName) { showToast('Name cannot be empty.', 'error'); return; }
+
+            await db.students.update(id, { name: newName, gender: newGender });
+            showToast('Student updated.', 'success');
+            await loadData();
+            renderStudents();
+            renderAttendance();
+        }
+
+               // ========== ATTENDANCE (checkboxes) ==========
+        async function renderAttendance() {
+            const box = document.getElementById('attendanceTable');
+            const { males, females } = await getSortedStudents();
+            if (state.students.length === 0) {
+                box.innerHTML = '<div class="empty">No students yet.</div>';
+                document.getElementById('attSummary').textContent = '—';
+                return;
+            }
+
+            let i = 1;
+            function buildRows(list) {
+                if (list.length === 0) return `<tr><td colspan="4" class="text-muted text-center">None</td></tr>`;
+                return list.map(s => {
+                    const mark = state.attendance[s.id];
+                    const officeBadge = s.status === 'office' ? ' <span class="badge blue">Office</span>' : '';
+                    return `<tr>
+                        <td class="text-muted">${i++}</td>
+                        <td>${escapeHTML(s.name)}${officeBadge}</td>
+                        <td class="text-center"><input type="checkbox" ${mark === 'present' ? 'checked' : ''} ${state.canEdit ? '' : 'disabled'}
+                            onchange="setAttendance(${s.id}, 'present', this.checked)"></td>
+                        <td class="text-center"><input type="checkbox" ${mark === 'absent' ? 'checked' : ''} ${state.canEdit ? '' : 'disabled'}
+                            onchange="setAttendance(${s.id}, 'absent', this.checked)"></td>
+                    </tr>`;
+                }).join('');
+            }
+
+            box.innerHTML = `<table class="compact">
+                <thead><tr><th>#</th><th>Student</th><th class="text-center">Present</th><th class="text-center">Absent</th></tr></thead>
+                <tbody>
+                    <tr><td colspan="4" class="gender-header">Male Students</td></tr>
+                    ${buildRows(males)}
+                    <tr><td colspan="4" class="gender-header">Female Students</td></tr>
+                    ${buildRows(females)}
+                </tbody></table>`;
+
+            const present = state.students.filter(s => state.attendance[s.id] === 'present').length;
+            const absent = state.students.filter(s => state.attendance[s.id] === 'absent').length;
+            document.getElementById('attSummary').textContent =
+                `Present: ${present} · Absent: ${absent} · Unmarked: ${state.students.length - present - absent}`;
+        }
+
+        function setAttendance(studentId, type, checked) {
+            if (!state.canEdit) return;
+            if (checked) state.attendance[studentId] = type;
+            else if (state.attendance[studentId] === type) delete state.attendance[studentId];
+            renderAttendance();
+            renderPayments();
+        } 
+
+        // ========== PAYMENTS (Option C: tap-to-toggle) ==========
+        async function renderPayments() {
+            const lunchBox = document.getElementById('paymentsTableLunch');
+            const breakBox = document.getElementById('paymentsTableBreakfast');
+
+            let lunchList = [];
+            let breakList = [];
+
+            for (const s of state.students) {
+                if (s.status === 'removed') continue;
+                if (state.attendance[s.id] !== 'present') continue;
+
+                const isOfficeLunch = s.status === 'office' && ['lunch', 'both'].includes(s.mealType);
+                const isOfficeBreak = s.status === 'office' && ['breakfast', 'both'].includes(s.mealType);
+
+                const cfLunch = (await getActiveCarryforwardDaysLeft(s.id, 'lunch')) > 0;
+                const cfBreak = (await getActiveCarryforwardDaysLeft(s.id, 'breakfast')) > 0;
+
+                if (!isOfficeLunch && !cfLunch) lunchList.push(s);
+                if (!isOfficeBreak && !cfBreak) breakList.push(s);
+            }
+
+            lunchList.sort((a,b) => a.name.localeCompare(b.name));
+            breakList.sort((a,b) => a.name.localeCompare(b.name));
+
+            if (lunchList.length === 0) {
+                lunchBox.innerHTML = '<div class="empty">No billable lunch students.</div>';
+            } else {
+                lunchBox.innerHTML = `<table class="compact">
+                    <thead><tr><th>#</th><th>Student</th><th class="text-center">Paid</th><th>Other</th><th>Reason</th></tr></thead>
+                    <tbody>
+                    ${lunchList.map((s, i) => {
+                        const p = state.payments[s.id] || { lunch:false, other:'', reason:'' };
+                        const rowCls = p.lunch ? 'tap-present' : '';
+                        return `<tr class="tap-row ${rowCls}">
+                            <td class="text-muted">${i+1}</td>
+                            <td ${state.canEdit ? `onclick="togglePay(${s.id}, 'lunch')"` : ''}>${escapeHTML(s.name)}</td>
+                            <td class="text-center" ${state.canEdit ? `onclick="togglePay(${s.id}, 'lunch')"` : ''}>
+                                <span class="tap-state ${p.lunch ? 'present' : 'unmarked'}">${p.lunch ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-minus"></i>'}</span>
+                            </td>
+                            <td onclick="event.stopPropagation()">
+                                <select ${state.canEdit ? '' : 'disabled'} onchange="setOther(${s.id}, this.value)">
+                                    ${OTHER_OPTIONS.map(o => `<option value="${o.value}" ${p.other === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}
+                                </select>
+                            </td>
+                            <td onclick="event.stopPropagation()">
+                                ${p.other ? `<input type="text" placeholder="reason" value="${escapeHTML(p.reason)}" ${state.canEdit ? '' : 'disabled'} onchange="setReason(${s.id}, this.value)">` : '<span class="text-muted">—</span>'}
+                            </td>
+                        </tr>`;
+                    }).join('')}
+                    </tbody></table>`;
+            }
+
+            if (breakList.length === 0) {
+                breakBox.innerHTML = '<div class="empty">No billable breakfast students.</div>';
+            } else {
+                breakBox.innerHTML = `<table class="compact">
+                    <thead><tr><th>#</th><th>Student</th><th class="text-center">Paid</th></tr></thead>
+                    <tbody>
+                    ${breakList.map((s, i) => {
+                        const p = state.payments[s.id] || { breakfast:false };
+                        const rowCls = p.breakfast ? 'tap-present' : '';
+                        return `<tr class="tap-row ${rowCls}" ${state.canEdit ? `onclick="togglePay(${s.id}, 'breakfast')"` : ''}>
+                            <td class="text-muted">${i+1}</td>
+                            <td>${escapeHTML(s.name)}</td>
+                            <td class="text-center"><span class="tap-state ${p.breakfast ? 'present' : 'unmarked'}">${p.breakfast ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-minus"></i>'}</span></td>
+                        </tr>`;
+                    }).join('')}
+                    </tbody></table>`;
+            }
+
+            renderPaymentsTotals(lunchList, breakList);
+        }
+
+        function renderPaymentsTotals(lunchList, breakList) {
+            const bar = document.getElementById('paymentsTotals');
+            let lunchCount = 0, breakfastCount = 0, lunchAmount = 0, breakfastAmount = 0;
+            const lp = state.prices.lunch;
+            const bp = state.prices.breakfast;
+            const cp = state.prices.classes;
+
+            lunchList.forEach(s => {
+                const p = state.payments[s.id]; if (!p) return;
+                if (p.lunch) { lunchCount++; lunchAmount += (lp + cp); }
+            });
+
+            breakList.forEach(s => {
+                const p = state.payments[s.id]; if (!p) return;
+                if (p.breakfast) { breakfastCount++; breakfastAmount += bp; }
+            });
+
+            bar.innerHTML = `
+                <span><i class="fa-solid fa-bowl-food"></i> Lunch: <strong>${lunchCount}</strong> × ${formatGHS(lp + cp)} = ${formatGHS(lunchAmount)}</span>
+                <span><i class="fa-solid fa-mug-hot"></i> Breakfast: <strong>${breakfastCount}</strong> × ${formatGHS(bp)} = ${formatGHS(breakfastAmount)}</span>
+                <span style="margin-left:auto;font-weight:700"><i class="fa-solid fa-coins"></i> Grand total: ${formatGHS(lunchAmount + breakfastAmount)}</span>
+            `;
+        }
+
+        function ensurePayment(studentId) {
+            if (!state.payments[studentId]) state.payments[studentId] = { lunch:false, breakfast:false, other:'', reason:'' };
+            return state.payments[studentId];
+        }
+        function togglePay(studentId, field) {
+            if (!state.canEdit) return;
+            const p = ensurePayment(studentId);
+            p[field] = !p[field];
+            renderPayments();
+        }
+        function setOther(studentId, val) { if (state.canEdit) { const p = ensurePayment(studentId); p.other = val; if (!val) p.reason = ''; renderPayments(); } }
+        function setReason(studentId, val) { if (state.canEdit) ensurePayment(studentId).reason = val; }
+
+        // CARRYFORWARD MODAL
+        function openCarryModal() {
+            document.getElementById('cfSearch').value = '';
+            document.getElementById('cfResults').innerHTML = '';
+            document.getElementById('cfForm').style.display = 'none';
+            document.getElementById('cfModal').classList.add('active');
+        }
+        function closeCarryModal() {
+            document.getElementById('cfModal').classList.remove('active');
+            state.editingStudentId = null;
+        }
+
+        function onSearchCarry() {
+            const q = document.getElementById('cfSearch').value.trim().toLowerCase();
+            const box = document.getElementById('cfResults');
+            if (q.length < 2) { box.innerHTML = ''; return; }
+
+            const matches = state.students.filter(s => s.name.toLowerCase().includes(q)).sort((a,b) => a.name.localeCompare(b.name));
+            if (matches.length === 0) { box.innerHTML = '<div class="empty">No students found.</div>'; return; }
+
+            box.innerHTML = matches.map(s =>
+                `<div class="student-pick" onclick="selectCarryStudent(${s.id})">${escapeHTML(s.name)}</div>`
+            ).join('');
+        }
+
+        async function selectCarryStudent(studentId) {
+            const s = state.students.find(x => x.id === studentId);
+            if (!s) return;
+            state.editingStudentId = studentId;
+            document.getElementById('cfStudentName').textContent = s.name;
+            document.getElementById('cfForm').style.display = 'block';
+            document.getElementById('cfStart').value = todayISO();
+            document.getElementById('cfDays').value = 5;
+            document.getElementById('cfNote').value = '';
+            document.getElementById('cfResults').innerHTML = '';
+            document.getElementById('cfSearch').value = '';
+
+            const typeSel = document.getElementById('cfType');
+            const optLunch = typeSel.querySelector('option[value="lunch"]');
+            const optBreak = typeSel.querySelector('option[value="breakfast"]');
+            const optBoth  = typeSel.querySelector('option[value="both"]');
+
+            optLunch.disabled = false; optBreak.disabled = false; optBoth.disabled = false;
+            optLunch.textContent = 'Lunch Only';
+            optBreak.textContent = 'Breakfast Only';
+            optBoth.textContent = 'Lunch + Breakfast';
+
+            const isOfficeLunch = s.status === 'office' && ['lunch', 'both'].includes(s.mealType);
+            const isOfficeBreak = s.status === 'office' && ['breakfast', 'both'].includes(s.mealType);
+
+            const cfLunch = (await getActiveCarryforwardDaysLeft(s.id, 'lunch')) > 0;
+            const cfBreak = (await getActiveCarryforwardDaysLeft(s.id, 'breakfast')) > 0;
+
+            if (isOfficeLunch) { optLunch.disabled = true; optLunch.textContent += ' (Office)'; }
+            if (isOfficeBreak) { optBreak.disabled = true; optBreak.textContent += ' (Office)'; }
+            if (cfLunch) { optLunch.disabled = true; optLunch.textContent += ' (Active)'; }
+            if (cfBreak) { optBreak.disabled = true; optBreak.textContent += ' (Active)'; }
+
+            if (optLunch.disabled || optBreak.disabled) {
+                optBoth.disabled = true;
+                optBoth.textContent = 'Lunch + Breakfast (Unavailable)';
+            }
+
+            if (!optLunch.disabled) typeSel.value = 'lunch';
+            else if (!optBreak.disabled) typeSel.value = 'breakfast';
+            else typeSel.value = '';
+
+            calcCfAmount();
+        }
+
+        function calcCfAmount() {
+            const type = document.getElementById('cfType').value;
+            const days = Number(document.getElementById('cfDays').value) || 0;
+            const lp = state.prices.lunch;
+            const bp = state.prices.breakfast;
+            const cp = state.prices.classes;
+
+            let amount = 0;
+            if (type === 'lunch') amount = days * (lp + cp);
+            else if (type === 'breakfast') amount = days * bp;
+            else if (type === 'both') amount = days * (lp + cp + bp);
+
+            document.getElementById('cfAmount').value = amount.toFixed(2);
+        }
+
+        async function saveCarryforward() {
+            if (!state.editingStudentId) return;
+            const type = document.getElementById('cfType').value;
+            if (!type) { showToast('No available meal types for this student.', 'error'); return; }
+
+            const start = document.getElementById('cfStart').value;
+            const days = Number(document.getElementById('cfDays').value);
+            const amount = parseFloat(document.getElementById('cfAmount').value) || 0;
+            const note = document.getElementById('cfNote').value.trim();
+
+            if (!start || !days || days < 1 || days > 14) { showToast('Enter a valid start date and days (1–14).', 'error'); return; }
+
+            await db.carryforwards.add({
+                schoolCode: state.schoolCode, studentId: state.editingStudentId, mealType: type,
+                startDate: start, daysCount: days, daysUsed: 0, amountPaid: amount, note,
+                createdAt: new Date().toISOString()
+            });
+
+            await loadData();
+            renderStudents();
+            renderPayments();
+            closeCarryModal();
+            showToast('Carryforward saved.', 'success');
+        }
+
+        // REVIEW
+        async function computeSummary() {
+            const present = state.students.filter(s => state.attendance[s.id] === 'present');
+            const absent = state.students.filter(s => state.attendance[s.id] === 'absent');
+
+            let lunchCount = 0, breakfastCount = 0, carryforwardCount = 0;
+            let lunchGross = 0, breakfastGross = 0, classesGross = 0, cfAmountToday = 0;
+            const otherEntries = [];
+
+            const lp = state.prices.lunch;
+            const bp = state.prices.breakfast;
+            const cp = state.prices.classes;
+            const today = todayISO();
+
+            state.carryforwards.forEach(cf => {
+                if (cf.createdAt && cf.createdAt.startsWith(today)) {
+                    if (cf.amountPaid > 0) {
+                        cfAmountToday += cf.amountPaid;
+                        carryforwardCount++;
+                    }
+                }
+            });
+
+            for (const s of present) {
+                const p = state.payments[s.id];
+
+                const isOfficeLunch = s.status === 'office' && ['lunch', 'both'].includes(s.mealType);
+                const cfLunch = (await getActiveCarryforwardDaysLeft(s.id, 'lunch')) > 0;
+                if (!isOfficeLunch && !cfLunch && p && p.lunch) {
+                    lunchCount++; lunchGross += lp; classesGross += cp;
+                }
+
+                const isOfficeBreak = s.status === 'office' && ['breakfast', 'both'].includes(s.mealType);
+                const cfBreak = (await getActiveCarryforwardDaysLeft(s.id, 'breakfast')) > 0;
+                if (!isOfficeBreak && !cfBreak && p && p.breakfast) {
+                    breakfastCount++; breakfastGross += bp;
+                }
+
+                if (p && p.other)     otherEntries.push({ name: s.name, other: p.other, reason: p.reason });
+            }
+
+            return {
+                presentCount: present.length,
+                absentCount: absent.length,
+                lunchCount, breakfastCount, carryforwardCount,
+                lunchGross, breakfastGross, classesGross, cfAmountToday,
+                grand: lunchGross + breakfastGross + classesGross + cfAmountToday,
+                otherEntries
+            };
+        }
+
+        async function renderReview() {
+            const box = document.getElementById('reviewBox');
+            const sum = await computeSummary();
+            const otherRows = sum.otherEntries.length
+                ? sum.otherEntries.map(o => `<div class="line"><span>${escapeHTML(o.name)} — <strong>${o.other === 'not_paid' ? 'Not Paid' : 'Paid Less'}</strong></span><span class="text-muted">${escapeHTML(o.reason || '—')}</span></div>`).join('')
+                : '<div class="text-muted">No exceptions recorded.</div>';
+
+            box.innerHTML = `
+                <h3 class="mt-1" style="font-size:0.95rem;"><i class="fa-solid fa-users"></i> 1. Student Summary</h3>
+                <div class="summary-box">
+                    <div class="line"><span>Students Present</span><strong>${sum.presentCount}</strong></div>
+                    <div class="line"><span>Students Absent</span><strong>${sum.absentCount}</strong></div>
+                    <div class="line"><span>Paid Lunch</span><strong>${sum.lunchCount}</strong></div>
+                    <div class="line"><span>Paid Breakfast</span><strong>${sum.breakfastCount}</strong></div>
+                    <div class="line"><span>Paid Carryforward (Today)</span><strong>${sum.carryforwardCount}</strong></div>
+                </div>
+
+                <h3 class="mt-2" style="font-size:0.95rem;"><i class="fa-solid fa-coins"></i> 2. Financial Summary</h3>
+                <div class="summary-box">
+                    <div class="line"><span>Lunch</span><strong>${sum.lunchCount} × ${formatGHS(state.prices.lunch)} = ${formatGHS(sum.lunchGross)}</strong></div>
+                    <div class="line"><span>Breakfast</span><strong>${sum.breakfastCount} × ${formatGHS(state.prices.breakfast)} = ${formatGHS(sum.breakfastGross)}</strong></div>
+                    <div class="line"><span>Classes fee</span><strong>${sum.lunchCount} × ${formatGHS(state.prices.classes)} = ${formatGHS(sum.classesGross)}</strong></div>
+                    <div class="line"><span>Carryforward Payments Collected</span><strong>${formatGHS(sum.cfAmountToday)}</strong></div>
+                    <div class="line grand"><span>Grand Total Collected</span><span>${formatGHS(sum.grand)}</span></div>
+                </div>
+
+                <h3 class="mt-2" style="font-size:0.95rem;"><i class="fa-solid fa-circle-exclamation"></i> Exceptions</h3>
+                <div class="summary-box">${otherRows}</div>
+            `;
+
+            const btn = document.getElementById('postBtn');
+            if (!state.canEdit) {
+                btn.disabled = true;
+                btn.textContent = state.dailyRecord?.status === 'approved' ? '✅ Approved' : '📤 Posted — Awaiting Approval';
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Post for Admin Approval';
+            }
+        }
+
+        async function postForReview() {
+            if (!state.canEdit) return;
+            if (!state.term) { showToast('No active term.', 'error'); return; }
+            if (state.prices.lunch === 0) { showToast('Cannot post: Prices for this class have not been set by Admin.', 'error'); return; }
+
+            if (state.students.some(s => !state.attendance[s.id])) { showToast('Mark attendance for all students first.', 'error'); return; }
+            if (!confirm('Post today\'s records for admin approval? You will not be able to edit until admin reviews.')) return;
+
+            const today = todayISO();
+            let record = await db.dailyRecords.where({classId: state.classId, date: today}).first();
+
+            if (!record) {
+                const id = await db.dailyRecords.add({
+                    schoolCode: state.schoolCode, classId: state.classId, termId: state.term.id,
+                    date: today, status: 'data entry', submittedAt: null, rejectionNote: ''
+                });
+                record = await db.dailyRecords.get(id);
+            }
+
+            await db.entries.where({dailyRecordId: record.id}).delete();
+
+            for (const s of state.students) {
+                const p = state.payments[s.id] || { lunch:false, breakfast:false, other:'', reason:'' };
+                await db.entries.add({
+                    dailyRecordId: record.id, studentId: s.id,
+                    present: state.attendance[s.id] === 'present',
+                    lunch: p.lunch, breakfast: p.breakfast, other: p.other || '', reason: p.reason || ''
+                });
+            }
+
+            await db.dailyRecords.update(record.id, { status: 'posted', submittedAt: new Date().toISOString() });
+            state.canEdit = false;
+            state.dailyRecord = await db.dailyRecords.get(record.id);
+            renderBanners(); renderAttendance(); renderPayments(); renderReview();
+            showToast('Posted for admin approval.', 'success');
+        }
+
+        function updateCopySelect() {
+            const sel = document.getElementById('copySelect');
+            sel.style.display = (!state.canEdit || state.dailyRecord) ? 'none' : 'inline-block';
+        }
+
+        async function onCopyFrom() {
+            if (document.getElementById('copySelect').value !== 'prev') return;
+            const prev = previousSchoolDay(todayISO(), state.calendarDates);
+            if (!prev) { showToast('No previous school day found.', 'error'); return; }
+
+            const prevRecord = await db.dailyRecords.where({classId: state.classId, date: prev}).first();
+            if (!prevRecord) { showToast(`No saved record from ${prev}.`, 'error'); document.getElementById('copySelect').value = ''; return; }
+
+            const entries = await db.entries.where({dailyRecordId: prevRecord.id}).toArray();
+            state.attendance = {}; state.payments = {};
+            entries.forEach(e => {
+                state.attendance[e.studentId] = e.present ? 'present' : 'absent';
+                state.payments[e.studentId] = { lunch: !!e.lunch, breakfast: !!e.breakfast, other: '', reason: '' };
+            });
+
+            renderAttendance(); renderPayments();
+            showToast(`Copied from ${prev}.`, 'success');
+            document.getElementById('copySelect').value = '';
+        }
+
+        function logoutClass() {
+            localStorage.removeItem('activeClassId');
+            localStorage.removeItem('activeClassName');
+            window.location.href = 'school.html';
+        }
+    </script>
+</body>
+</html>

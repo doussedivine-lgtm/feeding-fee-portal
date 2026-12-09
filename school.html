@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://unpkg.com/dexie@4.0.4/dist/dexie.min.js"></script>
+    <script src="db.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <header class="app-header">
+        <h1><i class="fa-solid fa-school"></i> <span id="schoolNameHeader">Loading…</span></h1>
+        <button onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Exit</button>
+    </header>
+
+    <main class="app-main">
+        <div class="section">
+            <h2><i class="fa-solid fa-hand-sparkles"></i> Welcome</h2>
+            <p>You are signed in to the feeding fee workspace for
+               <strong id="schoolNameInline"></strong>.</p>
+            <p class="text-muted">Choose your role below to continue.</p>
+        </div>
+
+        <div class="roles">
+            <div class="role-card" onclick="goTo('admin.html')">
+                <div class="icon"><i class="fa-solid fa-shield-halved"></i></div>
+                <h3>Administrator</h3>
+                <p>Manage classes, students, prices, calendar, and approvals</p>
+            </div>
+
+            <div class="role-card" onclick="goTo('class-login.html')">
+                <div class="icon"><i class="fa-solid fa-chalkboard-user"></i></div>
+                <h3>Class Account</h3>
+                <p>Record attendance, feeding, and carryforward for a class</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        window.addEventListener('load', () => {
+            if (!getActiveSchoolCode()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            document.getElementById('schoolNameHeader').textContent = getActiveSchoolName();
+            document.getElementById('schoolNameInline').textContent = getActiveSchoolName();
+        });
+
+        function goTo(page) { window.location.href = page; }
+        function logout() { clearSession(); window.location.href = 'index.html'; }
+    </script>
+</body>
+</html>
