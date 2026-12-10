@@ -493,7 +493,6 @@ input[type="checkbox"] {
     gap: 15px;
 }
 
-/* The dark background behind the menu */
 .drawer-overlay {
     display: none;
     position: fixed;
@@ -503,16 +502,15 @@ input[type="checkbox"] {
 }
 .drawer-overlay.active { display: block; }
 
-/* On phones, turn tabs into a slide-out side panel */
 @media (max-width: 768px) {
     .menu-toggle-btn { display: block; }
     
-    /* Hide the tabs on the main page completely */
-    .tabs:not(.show-mobile) {
-        display: none !important;
+    /* By default on mobile, hide the tabs from the main page */
+    .tabs {
+        display: none !important; 
     }
 
-    /* Style the drawer when it opens */
+    /* When the drawer is open, style it */
     .tabs.show-mobile {
         display: flex !important;
         flex-direction: column;
@@ -548,7 +546,7 @@ input[type="checkbox"] {
         border-bottom: 2px solid var(--border);
     }
     
-    /* Make the tabs look like modern app menu buttons */
+    /* Style the menu items */
     .tabs .tab {
         width: 100%;
         text-align: left;

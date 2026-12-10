@@ -1,4 +1,4 @@
-const CACHE_NAME = 'feeding-fee-v10';
+const CACHE_NAME = 'feeding-fee-v11';
 const ASSETS = [
     '/',
     '/index.html',
