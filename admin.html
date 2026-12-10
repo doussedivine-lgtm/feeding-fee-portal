@@ -321,11 +321,15 @@
             await refreshAll();
         }
 
-        function switchTab(name, btn) {
+                function switchTab(name, btn) {
             document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
             document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
             document.getElementById('tab-' + name).style.display = 'block';
             btn.classList.add('active');
+
+            // Close the drawer menu on mobile
+            document.querySelector('.tabs').classList.remove('show-mobile');
+            document.querySelector('.drawer-overlay').classList.remove('active');
 
             if (name === 'approvals') renderApprovals();
             if (name === 'summary') renderSummary();
