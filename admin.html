@@ -70,10 +70,11 @@
     <div id="dashboardView" style="display:none">
         <header class="app-header">
             <div class="header-left">
-    <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile')"><i class="fa-solid fa-bars"></i></button>
+    <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile'); document.querySelector('.drawer-overlay').classList.toggle('active')"><i class="fa-solid fa-bars"></i></button>
     <h1><i class="fa-solid fa-shield-halved"></i> Admin — <span id="dashSchoolName"></span></h1>
 </div>
         </header>
+        <div class="drawer-overlay" onclick="document.querySelector('.tabs').classList.remove('show-mobile'); this.classList.remove('active')"></div>
 
         <main class="app-main">
             <div class="tabs" id="adminTabs"></div>

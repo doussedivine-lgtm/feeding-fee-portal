@@ -471,32 +471,74 @@ input[type="checkbox"] {
     gap: 12px;
 }
 
-/* On phones, turn tabs into a hidden dropdown */
+/* ============================================
+   MODERN MOBILE DRAWER MENU
+   ============================================ */
+.menu-toggle-btn {
+    display: none; 
+    background: transparent;
+    color: white;
+    border: none;
+    font-size: 1.4rem;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    width: auto;
+}
+.menu-toggle-btn:hover { background: transparent; }
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+/* The dark background behind the menu */
+.drawer-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 998;
+}
+.drawer-overlay.active { display: block; }
+
+/* On phones, turn tabs into a slide-out side panel */
 @media (max-width: 768px) {
     .menu-toggle-btn { display: block; }
     
     .tabs {
-        display: none;
-        flex-direction: column;
-        width: 100%;
-        background: white;
-        padding: 10px;
-        border-radius: var(--radius-sm);
-        box-shadow: var(--shadow);
-        margin-bottom: 1rem;
-    }
-    .tabs.show-mobile {
         display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: -300px; /* Hidden off-screen to the left */
+        width: 250px;
+        height: 100vh;
+        background: white;
+        padding: 20px 10px;
+        z-index: 999;
+        box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+        transition: left 0.3s ease; /* Smooth slide effect */
+        margin: 0;
+        border-radius: 0;
     }
+    
+    .tabs.show-mobile {
+        left: 0; /* Slide in */
+    }
+    
     .tab {
         width: 100%;
         text-align: left;
+        padding: 15px;
         border-bottom: none;
-        border-radius: var(--radius-sm);
-        padding: 12px;
+        border-radius: 8px;
+        margin-bottom: 5px;
+        font-size: 1rem;
     }
     .tab.active {
         background: #eff6ff;
-        border-bottom: none;
+        color: var(--primary);
     }
 }

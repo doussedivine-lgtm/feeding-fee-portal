@@ -69,9 +69,10 @@
 <body>
         <div class="teacher-header">
         <div class="header-left">
-            <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile')"><i class="fa-solid fa-bars"></i></button>
+            <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile'); document.querySelector('.drawer-overlay').classList.toggle('active')"><i class="fa-solid fa-bars"></i></button>
             <h1><i class="fa-solid fa-chalkboard-user"></i> <span id="classLabel">Loading…</span></h1>
         </div>
+        <div class="drawer-overlay" onclick="document.querySelector('.tabs').classList.remove('show-mobile'); this.classList.remove('active')"></div>
         <div class="right">
             <span style="font-size:0.85rem" id="dateLabel"></span>
             <select id="copySelect" title="Copy from">
@@ -85,7 +86,7 @@
     <main class="app-main" id="teacherMain" style="display:none">
         <div id="bannerBox"></div>
 
-                <div class="tabs" id="teacherTabs"></div>
+                <div class="tabs" id="teacherTabs">
             <button class="tab active" data-tab="students"   onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
             <button class="tab" data-tab="attendance" onclick="switchTab('attendance', this)"><i class="fa-solid fa-clipboard-check"></i> Attendance</button>
             <button class="tab" data-tab="payments"   onclick="switchTab('payments', this)"><i class="fa-solid fa-money-bill-wave"></i> Payments</button>
