@@ -10,6 +10,7 @@ const ASSETS = [
     '/db.js',
     '/script.js',
     '/manifest.json',
+    '/icon.png',
     // External libraries — cached so they work offline after first load
     'https://unpkg.com/dexie@4.0.4/dist/dexie.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
