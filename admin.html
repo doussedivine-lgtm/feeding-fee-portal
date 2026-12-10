@@ -69,12 +69,14 @@
     <!-- DASHBOARD -->
     <div id="dashboardView" style="display:none">
         <header class="app-header">
-            <h1><i class="fa-solid fa-shield-halved"></i> Admin — <span id="dashSchoolName"></span></h1>
-            <button onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Log Out</button>
+            <div class="header-left">
+    <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile')"><i class="fa-solid fa-bars"></i></button>
+    <h1><i class="fa-solid fa-shield-halved"></i> Admin — <span id="dashSchoolName"></span></h1>
+</div>
         </header>
 
         <main class="app-main">
-            <div class="tabs">
+            <div class="tabs" id="adminTabs"></div>
                 <button class="tab active" onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
                 <button class="tab" onclick="switchTab('approvals', this)"><i class="fa-solid fa-circle-check"></i> Approvals</button>
                 <button class="tab" onclick="switchTab('summary', this)"><i class="fa-solid fa-chart-line"></i> Payment Summary</button>

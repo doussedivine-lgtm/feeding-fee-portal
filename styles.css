@@ -449,3 +449,54 @@ input[type="checkbox"] {
     .tabs { gap: 0.2rem; }
     .tab { padding: 0.6rem 0.7rem; font-size: 0.85rem; }
 }
+/* ============================================
+   MOBILE HAMBURGER MENU
+   ============================================ */
+.menu-toggle-btn {
+    display: none; /* Hidden on laptops */
+    background: transparent;
+    color: white;
+    border: none;
+    font-size: 1.4rem;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    width: auto;
+}
+.menu-toggle-btn:hover { background: transparent; }
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* On phones, turn tabs into a hidden dropdown */
+@media (max-width: 768px) {
+    .menu-toggle-btn { display: block; }
+    
+    .tabs {
+        display: none;
+        flex-direction: column;
+        width: 100%;
+        background: white;
+        padding: 10px;
+        border-radius: var(--radius-sm);
+        box-shadow: var(--shadow);
+        margin-bottom: 1rem;
+    }
+    .tabs.show-mobile {
+        display: flex;
+    }
+    .tab {
+        width: 100%;
+        text-align: left;
+        border-bottom: none;
+        border-radius: var(--radius-sm);
+        padding: 12px;
+    }
+    .tab.active {
+        background: #eff6ff;
+        border-bottom: none;
+    }
+}
