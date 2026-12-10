@@ -505,37 +505,28 @@ input[type="checkbox"] {
 @media (max-width: 768px) {
     .menu-toggle-btn { display: block; }
     
-    /* By default on mobile, hide the tabs from the main page */
     .tabs {
-        display: none !important; 
-    }
-
-    /* When the drawer is open, style it */
-    .tabs.show-mobile {
-        display: flex !important;
+        display: flex;
         flex-direction: column;
         position: fixed;
         top: 0;
-        left: 0; 
+        left: -300px; /* Hidden off screen */
         width: 260px;
         height: 100vh;
         background: white;
         padding: 20px 10px;
-        z-index: 999;
+        z-index: 9999;
         box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+        transition: left 0.3s ease;
         margin: 0;
         border-radius: 0;
-        overflow-y: auto;
-        animation: slideIn 0.3s ease;
     }
     
-    @keyframes slideIn {
-        from { transform: translateX(-100%); }
-        to { transform: translateX(0); }
+    .tabs.show-mobile {
+        left: 0; /* Slides in */
     }
     
-    /* Add a title to the top of the drawer */
-    .tabs.show-mobile::before {
+    .tabs::before {
         content: "Menu";
         display: block;
         font-size: 1.2rem;
@@ -546,8 +537,7 @@ input[type="checkbox"] {
         border-bottom: 2px solid var(--border);
     }
     
-    /* Style the menu items */
-    .tabs .tab {
+    .tab {
         width: 100%;
         text-align: left;
         padding: 15px;
@@ -556,15 +546,9 @@ input[type="checkbox"] {
         margin-bottom: 5px;
         font-size: 1.05rem;
         background: transparent;
-        justify-content: flex-start;
     }
     
-    .tabs .tab i {
-        width: 25px; 
-        text-align: center;
-    }
-    
-    .tabs .tab.active {
+    .tab.active {
         background: #eff6ff;
         color: var(--primary);
     }

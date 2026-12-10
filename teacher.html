@@ -360,6 +360,15 @@
             document.getElementById('tab-' + name).classList.add('active');
             btn.classList.add('active');
 
+            // ADD THESE TWO LINES RIGHT HERE:
+            document.querySelector('.tabs').classList.remove('show-mobile');
+            document.querySelector('.drawer-overlay').classList.remove('active');
+
+            if (name === 'payments') renderPayments();
+            if (name === 'review') renderReview();
+            if (name === 'students') renderStudents();
+        }
+
             // Close the drawer menu on mobile
             document.querySelector('.tabs').classList.remove('show-mobile');
             document.querySelector('.drawer-overlay').classList.remove('active');

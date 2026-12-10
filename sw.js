@@ -1,4 +1,4 @@
-const CACHE_NAME = 'feeding-fee-v11';
+const CACHE_NAME = 'feeding-fee-v12';
 const ASSETS = [
     const ASSETS = [
     './',
