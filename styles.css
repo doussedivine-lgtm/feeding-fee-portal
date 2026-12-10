@@ -507,30 +507,37 @@ input[type="checkbox"] {
 @media (max-width: 768px) {
     .menu-toggle-btn { display: block; }
     
-    .tabs {
+    /* Hide the tabs on the main page completely */
+    .tabs:not(.show-mobile) {
+        display: none !important;
+    }
+
+    /* Style the drawer when it opens */
+    .tabs.show-mobile {
         display: flex !important;
         flex-direction: column;
         position: fixed;
         top: 0;
-        left: -300px; 
+        left: 0; 
         width: 260px;
         height: 100vh;
         background: white;
         padding: 20px 10px;
         z-index: 999;
         box-shadow: 4px 0 15px rgba(0,0,0,0.1);
-        transition: left 0.3s ease; 
         margin: 0;
         border-radius: 0;
-        overflow-y: auto; /* Allows scrolling if menu is long */
+        overflow-y: auto;
+        animation: slideIn 0.3s ease;
     }
     
-    .tabs.show-mobile {
-        left: 0 !important; 
+    @keyframes slideIn {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(0); }
     }
     
     /* Add a title to the top of the drawer */
-    .tabs::before {
+    .tabs.show-mobile::before {
         content: "Menu";
         display: block;
         font-size: 1.2rem;
@@ -542,7 +549,7 @@ input[type="checkbox"] {
     }
     
     /* Make the tabs look like modern app menu buttons */
-    .tab {
+    .tabs .tab {
         width: 100%;
         text-align: left;
         padding: 15px;
@@ -554,12 +561,12 @@ input[type="checkbox"] {
         justify-content: flex-start;
     }
     
-    .tab i {
-        width: 25px; /* Aligns the icons perfectly */
+    .tabs .tab i {
+        width: 25px; 
         text-align: center;
     }
     
-    .tab.active {
+    .tabs .tab.active {
         background: #eff6ff;
         color: var(--primary);
     }
