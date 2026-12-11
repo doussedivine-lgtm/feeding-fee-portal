@@ -37,7 +37,7 @@
     </style>
 </head>
 <body>
-    <div class="drawer-overlay" onclick="document.querySelector('.tabs').classList.remove('show-mobile'); this.classList.remove('active')"></div>
+    
     <!-- LOGIN -->
     <div id="loginView" class="center-screen">
         <div class="card">
@@ -69,16 +69,17 @@
 
     <!-- DASHBOARD -->
     <div id="dashboardView" style="display:none">
-        <header class="app-header">
-            <div class="header-left">
-    <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile'); document.querySelector('.drawer-overlay').classList.toggle('active')"><i class="fa-solid fa-bars"></i></button>
-    <h1><i class="fa-solid fa-shield-halved"></i> Admin — <span id="dashSchoolName"></span></h1>
-</div>
-        </header>
-        <div class="drawer-overlay" onclick="document.querySelector('.tabs').classList.remove('show-mobile'); this.classList.remove('active')"></div>
+       <header class="app-header">
+    <div class="header-left">
+        <button class="menu-toggle-btn" aria-label="Open menu" onclick="toggleDrawer()"><i class="fa-solid fa-bars"></i></button>
+        <h1><i class="fa-solid fa-shield-halved"></i> <span>Admin — <span id="dashSchoolName"></span></span></h1>
+    </div>
+    <button class="danger" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Exit</button>
+</header>
+<div class="drawer-overlay" onclick="closeDrawer()"></div>
 
         <main class="app-main">
-            <div class="tabs" id="adminTabs"></div>
+            <div class="tabs" id="adminTabs">
                 <button class="tab active" onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
                 <button class="tab" onclick="switchTab('approvals', this)"><i class="fa-solid fa-circle-check"></i> Approvals</button>
                 <button class="tab" onclick="switchTab('summary', this)"><i class="fa-solid fa-chart-line"></i> Payment Summary</button>
@@ -323,8 +324,7 @@
         }
 
         function switchTab(name, btn) {
-            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
-            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+           closeDrawer();
             document.getElementById('tab-' + name).style.display = 'block';
             btn.classList.add('active');
             

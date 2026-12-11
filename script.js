@@ -103,22 +103,44 @@ function escapeHTML(str) {
 }
 
 function showToast(message, type = 'info') {
+    const icons  = { success: 'fa-circle-check', error: 'fa-circle-exclamation', info: 'fa-circle-info' };
+    const colors = { success: '#16a34a', error: '#dc2626', info: '#1e3a8a' };
     let el = document.getElementById('toast');
     if (!el) {
         el = document.createElement('div');
         el.id = 'toast';
-        el.style.cssText = `position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
-            padding:12px 20px;border-radius:6px;color:white;font-size:0.9rem;z-index:9999;
-            transition:opacity .3s;box-shadow:0 4px 12px rgba(0,0,0,.2);`;
+        el.style.cssText = `position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));
+            transform:translate(-50%,12px);display:flex;align-items:center;gap:10px;max-width:90vw;
+            padding:12px 18px;border-radius:999px;color:#fff;font-size:0.9rem;font-weight:500;z-index:9999;
+            opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;
+            box-shadow:0 10px 30px rgba(15,23,42,.28);`;
         document.body.appendChild(el);
     }
-    el.textContent = message;
-    el.style.background = type === 'error' ? '#e74c3c' :
-                          type === 'success' ? '#27ae60' : '#3498db';
+    el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span></span>`;
+    el.lastChild.textContent = message;
+    el.style.background = colors[type] || colors.info;
     el.style.opacity = '1';
+    el.style.transform = 'translate(-50%,0)';
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => { el.style.opacity = '0'; }, 3000);
+    el._timer = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%,12px)'; }, 3200);
 }
+
+// ---- Mobile navigation drawer (shared by admin + teacher) ----
+function openDrawer() {
+    document.querySelector('.tabs')?.classList.add('show-mobile');
+    document.querySelector('.drawer-overlay')?.classList.add('active');
+    document.body.classList.add('drawer-open');
+}
+function closeDrawer() {
+    document.querySelector('.tabs')?.classList.remove('show-mobile');
+    document.querySelector('.drawer-overlay')?.classList.remove('active');
+    document.body.classList.remove('drawer-open');
+}
+function toggleDrawer() {
+    document.querySelector('.tabs')?.classList.contains('show-mobile') ? closeDrawer() : openDrawer();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+window.matchMedia('(min-width: 769px)').addEventListener('change', (e) => { if (e.matches) closeDrawer(); });
 
 // ---- Service worker ----
 if ('serviceWorker' in navigator) {

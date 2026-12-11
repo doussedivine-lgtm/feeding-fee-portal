@@ -1,4 +1,4 @@
-const CACHE_NAME = 'feeding-fee-v13';
+const CACHE_NAME = 'feeding-fee-v14';
 const ASSETS = [
     './',
     './index.html',
@@ -17,20 +17,39 @@ const ASSETS = [
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2'
 ];
 
+// Cache each file separately so one missing file can't break the install
 self.addEventListener('install', (e) => {
-    e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+    e.waitUntil(
+        caches.open(CACHE_NAME).then((c) => Promise.allSettled(ASSETS.map((a) => c.add(a))))
+    );
     self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
     e.waitUntil(
         caches.keys().then((keys) =>
-            Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
         )
     );
     self.clients.claim();
 });
 
+// Open instantly from cache (works offline), and refresh the cache in the background
 self.addEventListener('fetch', (e) => {
-    e.respondWith(caches.match(e.request).then((res) => res || fetch(e.request)));
+    const req = e.request;
+    if (req.method !== 'GET') return;
+    e.respondWith(
+        caches.match(req, { ignoreSearch: true }).then((cached) => {
+            const network = fetch(req)
+                .then((res) => {
+                    if (res && res.status === 200) {
+                        const copy = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+                    }
+                    return res;
+                })
+                .catch(() => cached || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
+            return cached || network;
+        })
+    );
 });

@@ -11,14 +11,14 @@
     <script src="script.js" defer></script>
     <style>
         .teacher-header { background: var(--primary); color: white; padding: 0.9rem 1.2rem;
-            display: flex; justify-content: space-between; align-items: center;
-            flex-wrap: wrap; gap: 0.5rem; box-shadow: 0 2px 12px rgba(0,0,0,0.12);
-            position: sticky; top: 0; z-index: 50; }
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 0.5rem; box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    position: sticky; top: 0; z-index: 50; }
         .teacher-header h1 { font-size: 1rem; margin: 0; display: flex; align-items: center; gap: 8px; }
         .teacher-header h1 i { color: var(--accent); }
         .teacher-header .right { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
         .teacher-header select { width: auto; padding: 7px 10px; font-size: 0.85rem; margin: 0; }
-        .teacher-header button { width: auto; padding: 8px 14px; margin: 0; font-size: 0.85rem; }
+        .teacher-header button:not(.menu-toggle-btn) { width: auto; padding: 8px 14px; margin: 0; font-size: 0.85rem; }
 
         .banner { padding: 0.85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem; font-size: 0.9rem;
                   display: flex; align-items: center; gap: 8px; }
@@ -67,14 +67,12 @@
     </style>
 </head>
 <body>
-    <body>
-    <div class="drawer-overlay" onclick="document.querySelector('.tabs').classList.remove('show-mobile'); this.classList.remove('active')"></div>
-        <div class="teacher-header">
+    <div class="drawer-overlay" onclick="closeDrawer()"></div>
+    <div class="app-header teacher-header">
         <div class="header-left">
-            <button class="menu-toggle-btn" onclick="document.querySelector('.tabs').classList.toggle('show-mobile'); document.querySelector('.drawer-overlay').classList.toggle('active')"><i class="fa-solid fa-bars"></i></button>
+            <button class="menu-toggle-btn" aria-label="Open menu" onclick="toggleDrawer()"><i class="fa-solid fa-bars"></i></button>
             <h1><i class="fa-solid fa-chalkboard-user"></i> <span id="classLabel">Loading…</span></h1>
         </div>
-        <div class="drawer-overlay" onclick="document.querySelector('.tabs').classList.remove('show-mobile'); this.classList.remove('active')"></div>
         <div class="right">
             <span style="font-size:0.85rem" id="dateLabel"></span>
             <select id="copySelect" title="Copy from">
@@ -355,8 +353,7 @@
         }
 
         function switchTab(name, btn) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+           closeDrawer();
             document.getElementById('tab-' + name).classList.add('active');
             btn.classList.add('active');
 
