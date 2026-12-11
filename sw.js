@@ -1,6 +1,5 @@
-const CACHE_NAME = 'feeding-fee-v12';
+const CACHE_NAME = 'feeding-fee-v13';
 const ASSETS = [
-    const ASSETS = [
     './',
     './index.html',
     './school.html',
