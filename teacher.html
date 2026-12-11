@@ -69,19 +69,19 @@
 <body>
     <div class="drawer-overlay" onclick="closeDrawer()"></div>
     <div class="app-header teacher-header">
-        <div class="header-left">
-            <button class="menu-toggle-btn" aria-label="Open menu" onclick="toggleDrawer()"><i class="fa-solid fa-bars"></i></button>
-            <h1><i class="fa-solid fa-chalkboard-user"></i> <span id="classLabel">Loading…</span></h1>
-        </div>
-        <div class="right">
-            <span style="font-size:0.85rem" id="dateLabel"></span>
-            <select id="copySelect" title="Copy from">
-                <option value="">Start fresh</option>
-                <option value="prev">Copy from last school day</option>
-            </select>
-            <button class="danger" onclick="logoutClass()"><i class="fa-solid fa-right-from-bracket"></i> Exit</button>
-        </div>
+    <div class="header-left">
+        <button class="menu-toggle-btn" aria-label="Open menu" onclick="toggleDrawer()"><i class="fa-solid fa-bars"></i></button>
+        <h1><i class="fa-solid fa-chalkboard-user"></i> <span id="classLabel">Loading…</span></h1>
     </div>
+    <div class="right">
+        <span style="font-size:0.85rem" id="dateLabel"></span>
+        <select id="copySelect" title="Copy from">
+            <option value="">Start fresh</option>
+            <option value="prev">Copy from last school day</option>
+        </select>
+    </div>
+    <button class="danger header-exit" aria-label="Exit" onclick="logoutClass()"><i class="fa-solid fa-right-from-bracket"></i><span class="btn-label">Exit</span></button>
+</div>
 
     <main class="app-main" id="teacherMain" style="display:none">
         <div id="bannerBox"></div>
@@ -353,18 +353,16 @@
         }
 
         function switchTab(name, btn) {
-           closeDrawer();
-            document.getElementById('tab-' + name).classList.add('active');
-            btn.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tabs .tab').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+    closeDrawer();
 
-            // Close the drawer menu on mobile
-            document.querySelector('.tabs').classList.remove('show-mobile');
-            document.querySelector('.drawer-overlay').classList.remove('active');
-
-            if (name === 'payments') renderPayments();
-            if (name === 'review') renderReview();
-            if (name === 'students') renderStudents();
-        }
+    if (name === 'payments') renderPayments();
+    if (name === 'review') renderReview();
+    if (name === 'students') renderStudents();
+}
 
         function switchPayTab(type, btn) {
             document.querySelectorAll('.sub-tab').forEach(el => el.classList.remove('active'));

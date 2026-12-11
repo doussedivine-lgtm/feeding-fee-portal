@@ -72,19 +72,37 @@
        <header class="app-header">
     <div class="header-left">
         <button class="menu-toggle-btn" aria-label="Open menu" onclick="toggleDrawer()"><i class="fa-solid fa-bars"></i></button>
-        <h1><i class="fa-solid fa-shield-halved"></i> <span>Admin — <span id="dashSchoolName"></span></span></h1>
+        <h1>
+            <i class="fa-solid fa-shield-halved"></i>
+            <span class="title-wrap">
+                <span class="title-main">Admin</span>
+                <span class="title-sub" id="dashSchoolName"></span>
+            </span>
+        </h1>
     </div>
-    <button class="danger" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Exit</button>
+    <button class="danger header-exit" aria-label="Exit" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i><span class="btn-label">Exit</span></button>
 </header>
 <div class="drawer-overlay" onclick="closeDrawer()"></div>
 
         <main class="app-main">
-            <div class="tabs" id="adminTabs">
-                <button class="tab active" onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
-                <button class="tab" onclick="switchTab('approvals', this)"><i class="fa-solid fa-circle-check"></i> Approvals</button>
-                <button class="tab" onclick="switchTab('summary', this)"><i class="fa-solid fa-chart-line"></i> Payment Summary</button>
-                <button class="tab" onclick="switchTab('settings', this)"><i class="fa-solid fa-gear"></i> Settings</button>
-            </div>
+           <div class="tabs" id="adminTabs">
+    <button class="tab active" onclick="switchTab('students', this)"><i class="fa-solid fa-users"></i> Students</button>
+    <button class="tab" onclick="switchTab('approvals', this)"><i class="fa-solid fa-circle-check"></i> Approvals</button>
+    <button class="tab" onclick="switchTab('summary', this)"><i class="fa-solid fa-chart-line"></i> Payment Summary</button>
+
+    <div class="tab-group" id="settingsGroup">
+        <button class="tab" id="settingsTabBtn" onclick="toggleSettingsMenu()">
+            <i class="fa-solid fa-gear"></i> Settings <i class="fa-solid fa-chevron-down chev"></i>
+        </button>
+        <div class="submenu">
+            <button class="subtab" onclick="openSetting('classes', this)"><i class="fa-solid fa-door-open"></i> Classes</button>
+            <button class="subtab" onclick="openSetting('prices', this)"><i class="fa-solid fa-tag"></i> Set Prices</button>
+            <button class="subtab" onclick="openSetting('calendar', this)"><i class="fa-solid fa-calendar-days"></i> Calendar</button>
+            <button class="subtab" onclick="openSetting('terms', this)"><i class="fa-solid fa-calendar-check"></i> Terms</button>
+            <button class="subtab" onclick="openSetting('password', this)"><i class="fa-solid fa-key"></i> Change Password</button>
+        </div>
+    </div>
+</div>
 
             <!-- STUDENTS -->
             <div id="tab-students" class="tab-content">
@@ -124,14 +142,10 @@
             </div>
 
             <!-- SETTINGS -->
-            <div id="tab-settings" class="tab-content" style="display:none">
-                <div class="settings-grid">
-                    <button class="settings-btn" onclick="openSetting('classes', this)"><i class="fa-solid fa-door-open"></i> Classes</button>
-                    <button class="settings-btn" onclick="openSetting('prices', this)"><i class="fa-solid fa-tag"></i> Set Prices</button>
-                    <button class="settings-btn" onclick="openSetting('calendar', this)"><i class="fa-solid fa-calendar-days"></i> Calendar</button>
-                    <button class="settings-btn" onclick="openSetting('terms', this)"><i class="fa-solid fa-calendar-check"></i> Terms</button>
-                    <button class="settings-btn" onclick="openSetting('password', this)"><i class="fa-solid fa-key"></i> Change Password</button>
-                </div>
+           <div class="settings-grid">
+    <button class="settings-btn" onclick="openSetting('classes', this)">...</button>
+    ... (5 buttons in total)
+</div>
 
                 <!-- Classes Panel -->
                 <div id="setting-classes" class="settings-panel">
@@ -324,18 +338,32 @@
         }
 
         function switchTab(name, btn) {
-           closeDrawer();
-            document.getElementById('tab-' + name).style.display = 'block';
-            btn.classList.add('active');
-            
-            // Close the drawer menu on mobile
-            document.querySelector('.tabs').classList.remove('show-mobile');
-            document.querySelector('.drawer-overlay').classList.remove('active');
+    // 1. hide every panel, then show only the chosen one
+    document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+    document.getElementById('tab-' + name).style.display = 'block';
 
-            if (name === 'approvals') renderApprovals();
-            if (name === 'summary') renderSummary();
-            if (name === 'students') renderStudentClassButtons();
-        }
+    // 2. clear every highlight, then highlight only the chosen one
+    document.querySelectorAll('.tabs .tab, .tabs .subtab').forEach(el => el.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    // 3. close menus
+    document.getElementById('settingsGroup')?.classList.remove('open');
+    closeDrawer();
+
+    if (name === 'approvals') renderApprovals();
+    if (name === 'summary') renderSummary();
+    if (name === 'students') renderStudentClassButtons();
+}
+
+function toggleSettingsMenu() {
+    document.getElementById('settingsGroup').classList.toggle('open');
+}
+
+// Close the Settings dropdown when tapping anywhere else
+document.addEventListener('click', (e) => {
+    const group = document.getElementById('settingsGroup');
+    if (group && !group.contains(e.target)) group.classList.remove('open');
+});
 
         function logoutAdmin() {
             localStorage.removeItem('adminLoggedIn');
@@ -823,13 +851,12 @@
 
         // SETTINGS
         function openSetting(name, btn) {
-            document.querySelectorAll('.settings-panel').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.settings-btn').forEach(el => el.classList.remove('active'));
-            document.getElementById('setting-' + name).classList.add('active');
-            btn.classList.add('active');
-
-            if (name === 'prices') refreshPriceRules();
-        }
+    switchTab('settings', document.getElementById('settingsTabBtn'));
+    document.querySelectorAll('.settings-panel').forEach(el => el.classList.remove('active'));
+    document.getElementById('setting-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'prices') refreshPriceRules();
+}
 
         async function addCalendarDay() {
             const msg = document.getElementById('calMsg');

@@ -615,3 +615,88 @@ body.drawer-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ============================================
+   v5 — SETTINGS DROPDOWN + MOBILE LAYOUT
+   ============================================ */
+
+/* ---- Settings group in the navigation ---- */
+.tab-group { position: relative; display: flex; flex-direction: column; }
+.tab .chev { margin-left: 6px; font-size: 0.7em; width: auto; transition: transform 0.2s ease; }
+.tab-group.open .chev { transform: rotate(180deg); }
+
+.submenu { display: none; flex-direction: column; gap: 2px; }
+.tab-group.open .submenu { display: flex; }
+
+.subtab {
+    width: 100%;
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    background: transparent;
+    color: var(--text);
+    box-shadow: none;
+    border-radius: 10px;
+    justify-content: flex-start;
+    gap: 12px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    text-align: left;
+}
+.subtab i { width: 1.2em; text-align: center; color: var(--primary-light); }
+.subtab:hover { background: #f1f5f9; box-shadow: none; }
+.subtab.active { background: #eff6ff; color: var(--primary); font-weight: 700; }
+
+#tab-settings .settings-panel { margin-top: 0; }
+
+/* Laptop: floating dropdown under the Settings pill */
+@media (min-width: 769px) {
+    .submenu {
+        position: absolute;
+        top: calc(100% + 10px);
+        left: 0;
+        min-width: 230px;
+        padding: 6px;
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: var(--shadow-lg);
+        z-index: 60;
+    }
+}
+
+/* ---- Header: two-line title ---- */
+.title-wrap { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.title-main { font-weight: 700; font-size: 1rem; }
+.title-sub { font-size: 0.75rem; font-weight: 400; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header h1 { min-width: 0; }
+.app-header h1 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header .right { margin-left: auto; }
+
+/* ---- Phone layout ---- */
+@media (max-width: 768px) {
+    /* title takes the free space, Exit stays on the same row */
+    .header-left { flex: 1 1 0; min-width: 0; }
+
+    /* Exit becomes an icon-only button */
+    .app-header button.header-exit { width: 40px !important; height: 40px; padding: 0 !important; }
+    .header-exit .btn-label { display: none; }
+
+    /* teacher: date + "copy from" sit on their own row under the title */
+    .app-header .right { order: 3; flex: 1 1 100%; margin-left: 0; }
+
+    /* Settings list opens inside the drawer */
+    .tab .chev { margin-left: auto; }
+    .submenu { margin: 2px 0 6px 1.4rem; padding-left: 0.6rem; border-left: 2px solid var(--border); }
+}
+
+@media (max-width: 600px) {
+    main.app-main { padding: 0.85rem; }
+    .section { padding: 1rem; margin-bottom: 1rem; border-radius: 14px; }
+    .section h2 { font-size: 1rem; }
+
+    /* admin: class buttons as a neat 2-column grid */
+    #studentClassButtons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    #studentClassButtons .class-btn { width: 100%; margin: 0; padding: 12px 10px; }
+
+    #tab-settings .settings-panel { padding: 1.1rem; }
+}
